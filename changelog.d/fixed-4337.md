@@ -1,1 +1,0 @@
-- **Importing again adds what is new** ([#4337](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4337)): new notes, other items and missing images now reach contacts that already arrived, without changing those contacts.

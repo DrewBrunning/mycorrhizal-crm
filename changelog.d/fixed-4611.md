@@ -1,1 +1,0 @@
-- **Offline copies no longer roll back** ([#4611](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4611)): on Android, a slow list refresh can no longer overwrite a note, gift or event you edited, added or deleted while it was loading.

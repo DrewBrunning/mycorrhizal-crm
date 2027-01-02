@@ -1,1 +1,0 @@
-- **Account bundle import no longer attaches a private or secret image as a contact's main photo** ([#4086](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4086)): the gallery image is kept, the contact's photo is unchanged, and the import report names the skipped choice.

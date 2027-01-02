@@ -1,1 +1,0 @@
-- **Keyboard focus comes back to dialog, settings and page buttons** ([#4579](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4579)): saving, testing a connection, refreshing and similar requests no longer drop your place when the button is enabled again.

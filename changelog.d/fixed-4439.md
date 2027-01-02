@@ -1,1 +1,0 @@
-- **Sync and webhook dialogs stay open while saving on web** ([#4439](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4439)): a failed save now shows its error and keeps what you typed, instead of being lost if you closed the dialog too early.

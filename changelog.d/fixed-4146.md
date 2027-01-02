@@ -1,1 +1,0 @@
-- **Web dashboard reminders refresh cleanly after completing or skipping one** ([#4146](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4146)): promoted reminders keep their contact name and the due-this-week count updates.

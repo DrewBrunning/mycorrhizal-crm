@@ -1,1 +1,0 @@
-- **Call tracking on Android keeps every call after a long gap** ([#4201](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4201)): more than 50 calls since the last sync are now all processed, while turning tracking on still reads only the newest 50.

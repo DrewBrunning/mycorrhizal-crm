@@ -1,1 +1,0 @@
-- **Gotify notifications can be tested with a stored token** ([#4124](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4124)): the web Notifications card's Gotify test button is enabled when a token is already saved, without retyping it.

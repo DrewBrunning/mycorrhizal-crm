@@ -1,1 +1,0 @@
-- **Photos on new notes and activities are no longer lost on Android** ([#4184](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4184), [#4185](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4185)): the form now waits for the uploads, and if one fails it stays open with the error so you can retry without creating a duplicate.

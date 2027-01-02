@@ -1,1 +1,0 @@
-- **Adding a passkey on Android works** ([#4530](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4530)): Settings now asks for your account password, which the server requires and the app never sent.

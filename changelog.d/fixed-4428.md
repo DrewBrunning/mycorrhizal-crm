@@ -1,1 +1,0 @@
-- **Applying a household address no longer gets stuck on Android** ([#4428](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4428)): if an address turns private or secret after the preview, the dialog previews again and asks you to acknowledge it.

@@ -1,1 +1,0 @@
-- **Web phone navigation menu no longer points screen readers at a closed drawer** ([#4141](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4141)): the menu button only names the drawer while it is open.

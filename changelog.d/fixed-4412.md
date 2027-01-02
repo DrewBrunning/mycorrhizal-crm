@@ -1,1 +1,0 @@
-- **Push reminders can be switched on from Android** ([#4412](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4412)): notification channels now has a push switch, so an Android-only account can receive reminder pushes. It stays off until you turn it on.

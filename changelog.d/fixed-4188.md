@@ -1,1 +1,0 @@
-- **The right share preview on Android** ([#4188](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4188)): a late preview from a share you closed no longer replaces the one you have open.

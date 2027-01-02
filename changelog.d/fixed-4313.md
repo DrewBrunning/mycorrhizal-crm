@@ -1,1 +1,0 @@
-- **A new note or activity shows up right away** ([#4313](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4313)): a contact's notes and activities lists on Android now refresh when you return from adding or editing one.

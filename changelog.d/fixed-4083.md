@@ -1,1 +1,0 @@
-- **Custom-field edits now sync to connected devices** ([#4083](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4083)): changing a contact's projected custom-field values, individually or in bulk, now advances the contact's sync revision so CardDAV clients refetch the card.

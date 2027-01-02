@@ -1,1 +1,0 @@
-- **Unusual online-service links no longer disappear from vCard exports** ([#3922](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3922)): an online-service address that is not a fully well-formed link (for example a malformed port) is now kept verbatim instead of being silently dropped.

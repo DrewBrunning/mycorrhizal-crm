@@ -1,1 +1,0 @@
-- **A deleted contact no longer stops the server from starting** ([#4078](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4078)): background cleanup now repairs deleted contacts too, so restoring one shows the corrected name and hobbies.

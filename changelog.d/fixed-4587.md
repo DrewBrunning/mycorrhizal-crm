@@ -1,1 +1,0 @@
-- **Synced phones pick up link type changes** ([#4587](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4587)): editing, adding, removing or reordering a link type now refreshes the contacts whose social or messaging links change, so synced phones no longer keep the old link.

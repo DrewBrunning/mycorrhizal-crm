@@ -1,1 +1,0 @@
-- **The Android merge preview always matches the selected contacts** ([#4425](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4425)): a slow answer for an earlier choice can no longer replace it, and Merge waits until the preview has loaded.

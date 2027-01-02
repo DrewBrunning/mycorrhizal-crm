@@ -1,1 +1,0 @@
-- **A wrong two-factor code keeps the Android sign-in screen intact** ([#4190](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4190)): remembered servers and passkey and biometric sign-in no longer disappear.

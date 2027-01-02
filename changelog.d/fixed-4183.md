@@ -1,1 +1,0 @@
-- **Android warns when the answer to turning two-factor off is lost** ([#4183](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4183)): it says two-factor may already be off and checks the status again.

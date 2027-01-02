@@ -1,1 +1,0 @@
-- **Admin password resets now invalidate pending password-reset links** ([#4068](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4068)): an older reset link can no longer overwrite the password an administrator set.

@@ -1,1 +1,0 @@
-- **Find coordinates on Android stays with its address** ([#4187](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4187)): removing or editing rows during a lookup no longer puts the result on the wrong address.

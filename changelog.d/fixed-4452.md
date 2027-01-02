@@ -1,1 +1,0 @@
-- **Devices without a name are labelled in your language** ([#4452](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4452)): the web notification settings no longer show "FCM" or "APNS", and say Android device or Apple device instead.

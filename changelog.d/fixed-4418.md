@@ -1,1 +1,0 @@
-- **"Send now" only when something can be sent on Android** ([#4418](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4418)): the delete warning no longer offers it when every unsent item is waiting, refused or held.

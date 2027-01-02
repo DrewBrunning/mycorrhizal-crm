@@ -1,1 +1,0 @@
-- **Signing out no longer hangs when the server does not answer** ([#4149](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4149)): revoking this device signs out locally, and logout clears local state within five seconds even if the request stalls.

@@ -1,1 +1,0 @@
-- **Sending an unsent entry again checks the server first** ([#4416](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4416)): on Android, Send now and Try again use the server's current retry window, avoiding duplicates after it is shortened.

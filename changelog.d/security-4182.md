@@ -1,1 +1,0 @@
-- **A dropped connection on Android no longer repeats a one-time code** ([#4182](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4182)): signing in, passkeys, two-factor changes and single sign-on send each code or proof once.

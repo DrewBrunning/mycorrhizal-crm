@@ -1,1 +1,0 @@
-- **Unsent data is never deleted without asking** ([#4326](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4326)): on Android, signing out, changing server or deleting your account now lists what has not been sent and offers to send it first, and changing your password keeps it.

@@ -1,1 +1,0 @@
-- **Android field visibility is no longer overwritten** ([#4208](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4208)): it cannot be saved before it has loaded, and a late answer no longer replaces your saved choices.

@@ -1,1 +1,0 @@
-- **Household address uses your time zone** ([#4588](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4588)): applying a household address now decides who is currently a member by the date in `REMINDER_TIMEZONE`, so someone is no longer skipped or included a day early around midnight.

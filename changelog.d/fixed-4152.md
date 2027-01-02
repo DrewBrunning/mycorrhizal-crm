@@ -1,1 +1,0 @@
-- **Creating or rotating an app password no longer loses the one-time secret on a double submit** ([#4152](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4152)): the dialog locks its controls and ignores repeated submits while the request is in flight.

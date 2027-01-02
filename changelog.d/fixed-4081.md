@@ -1,1 +1,0 @@
-- **Archived contacts stay out of overdue cadences, upcoming occasions and gift lists** ([#4081](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4081)): overdue nudges, occasions and gift ideas hide archived contacts, and unarchiving restores them without losing data.

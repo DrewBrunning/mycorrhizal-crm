@@ -1,1 +1,0 @@
-- **Deleting the last user on a later page returns to the previous page** ([#4128](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4128)): the user list refreshes and the page count stays consistent after a delete.

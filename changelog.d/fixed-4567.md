@@ -1,1 +1,0 @@
-- **Keyboard focus stays on the button after a failed action** ([#4567](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4567)): syncing, revoking, accepting and similar actions no longer drop your place in the page.

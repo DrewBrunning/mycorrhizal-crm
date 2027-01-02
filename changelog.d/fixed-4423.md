@@ -1,1 +1,0 @@
-- **Entries saved while others are sending are sent right after** ([#4423](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4423)): on Android, they no longer wait for the next periodic sync.

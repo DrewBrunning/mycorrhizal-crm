@@ -1,1 +1,0 @@
-- **Copying text keeps focus where you were** ([#4153](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4153)): when the browser's modern clipboard is unavailable, copying no longer leaves focus on the page body or a stray hidden text box.
