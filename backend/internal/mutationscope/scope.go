@@ -322,9 +322,10 @@ var Scopes = []Scope{
 		Name:           "schedule-math",
 		PackageDir:     "services",
 		TargetFiles:    []string{"cadence_service.go", "reminder_service.go", "data_decay_service.go", "occasion_service.go"},
-		Efficacy:       85,
+		Efficacy:       95,
 		MutantCoverage: 91,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 213/247 mutants killed locally with gremlins v0.10.2. Below 95: the reminder email and recurrence branches are issue #4652. " +
+		Reason: "Floor raised 2027-01-02 (issue #4652): 224/233 mutants killed locally with gremlins v0.10.2 (96.1%); reminder, cadence and data-decay now have no survivors, and the 9 remaining survivors are in occasion_service.go. " +
+			"Previously raised for issue #4596: 213/247 killed; the reminder email and recurrence branches were issue #4652. " +
 			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 185/246 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
