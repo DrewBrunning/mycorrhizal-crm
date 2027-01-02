@@ -174,6 +174,17 @@ func TestApplyFieldSelection_AddressSensitivity(t *testing.T) {
 	})
 }
 
+func TestFilterSensitiveAddresses_NothingToDropReturnsTheInputSlice(t *testing.T) {
+	t.Parallel()
+	in := []contactmodel.Address{
+		{Full: "1 Main St"},
+		{Full: "2 Side St", Sensitivity: RelationshipSensitivityNormal},
+	}
+	got := FilterSensitiveAddresses(in)
+	require.Len(t, got, 2)
+	assert.True(t, &in[0] == &got[0], "the no-drop fast path must return the caller's slice unchanged")
+}
+
 // The core filter contract: selecting a subset keeps only those sections
 // (plus the always-exported identity data), clears the rest, and never
 // mutates the caller's record.
