@@ -222,9 +222,7 @@ func deriveHealth(last *time.Time, intervalDays int, now time.Time) CadenceHealt
 		LastInteraction:          last,
 		NextDue:                  &models.CalendarDate{Time: nextDue},
 	}
-	if overdue := -calendarDaysBetween(now, nextDue); overdue > 0 {
-		health.OverdueBy = overdue
-	}
+	health.OverdueBy = max(0, -calendarDaysBetween(now, nextDue))
 	return health
 }
 
@@ -365,7 +363,7 @@ func fetchLastInteractionDates(db *gorm.DB, userID uint, policies []models.Caden
 
 	query := activityDateRowsQuery(db, userID, uids)
 
-	if !hasEmptyFilter && len(allTypes) > 0 {
+	if !hasEmptyFilter {
 		typeList := make([]string, 0, len(allTypes))
 		for t := range allTypes {
 			typeList = append(typeList, t)

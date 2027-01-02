@@ -10,6 +10,7 @@ import (
 	"mycorrhizal/models"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -296,7 +297,7 @@ func GetUpcomingReminders(db *gorm.DB, userID uint, now time.Time) ([]models.Rem
 		return nil, err
 	}
 
-	if len(remindersNext7Days) > 5 {
+	if len(remindersNext7Days) >= 6 {
 		return remindersNext7Days, nil
 	}
 
@@ -342,7 +343,7 @@ func formatBirthdayForUser(birthday string, dateFormat string) string {
 	}
 
 	// Handle year-unknown format: --MM-DD
-	if len(birthday) >= 2 && birthday[:2] == "--" {
+	if strings.HasPrefix(birthday, "--") {
 		if len(birthday) >= 7 {
 			month := birthday[2:4]
 			day := birthday[5:7]
@@ -604,15 +605,13 @@ func NextScheduledOccurrence(anchor, current time.Time, recurrence string) time.
 	}
 	// Skip straight to a series element near current instead of walking from
 	// the anchor one step at a time. The divisors are each step's LONGEST
-	// possible span, so days/stepDays never overshoots the true step count;
-	// backing off one more keeps it a strict lower bound.
+	// possible span, so days/stepDays stays a strict lower bound on the first
+	// series element after current; the loop below walks the remaining steps.
 	n := 1
 	if current.After(anchor) {
 		days := int(current.Sub(anchor).Hours() / 24)
 		stepDays := map[string]int{"weekly": 7, "monthly": 31, "quarterly": 92, "six-months": 184, "yearly": 366}[recurrence]
-		if est := days/stepDays - 1; est > 1 {
-			n = est
-		}
+		n = max(1, days/stepDays)
 	}
 	for {
 		if next := nth(n); next.After(current) {

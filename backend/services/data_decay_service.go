@@ -62,9 +62,7 @@ func ComputeDataDecayHealth(policy *models.DataDecayPolicy, now time.Time) DataD
 	baselineMidnight := time.Date(baselineLocal.Year(), baselineLocal.Month(), baselineLocal.Day(), 0, 0, 0, 0, loc)
 	nextDue := baselineMidnight.AddDate(0, 0, policy.IntervalDays)
 	health := DataDecayHealth{NextDue: models.NewCalendarDate(nextDue)}
-	if overdue := -calendarDaysBetweenDecay(now, nextDue); overdue > 0 {
-		health.OverdueBy = overdue
-	}
+	health.OverdueBy = max(0, -calendarDaysBetweenDecay(now, nextDue))
 	return health
 }
 
