@@ -45,7 +45,7 @@ exception without changing the policy.
 
 Cutting a release does the registration: dispatch `.github/workflows/release.yml` with the version,
 and it appends `internal/schemafixture.SupportedReleases`, runs `go run ./cmd/genschema`, commits the
-dump to `main`, and tags. By hand: add to `SupportedReleases`, run `genschema`, commit the dump. The
+dump to the dispatched branch (`main`, or `release/vX.Y.Z` for a patch), and tags. By hand: add to `SupportedReleases`, run `genschema`, commit the dump. The
 completeness test and the `docker-publish` release gate fail until the dump exists.
 `migration-tests.yml`'s upgrade matrix derives its legs from `SupportedReleases` via
 `cmd/releaselist`, so a new release is covered with no workflow edit.

@@ -183,7 +183,7 @@ labels: triage owns priority.
 - **`filters.yaml`** is the path-filter map; a docs-only PR maps `docs/**` to nothing, which is why
   the docs/governance checks run unconditionally.
 - **`release.yml`** is the one-tag workflow: it registers the release + schema fixture, commits the
-  dump to `main`, and tags; `docker-publish.yml` reacts to the tag. It also refuses to tag unless the
+  dump to the dispatched branch (`main`, or `release/vX.Y.Z` for a patch), and tags; `docker-publish.yml` reacts to the tag. It also refuses to tag unless the
   ASVS verification report has a new §10 row since the previous tag (issue #608) — do the pass at
   milestone-gate close, not at dispatch.
 - **Breaking-change and dependency policy** live in `docs/breaking-change-policy.md` and
