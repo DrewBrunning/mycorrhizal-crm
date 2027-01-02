@@ -26,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +56,7 @@ import com.mycorrhizal.crm.model.network.Webhook
 import com.mycorrhizal.crm.model.network.WebhookInput
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
@@ -205,9 +205,8 @@ private fun WebhookList(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -439,10 +438,9 @@ internal fun WebhookRow(
                     )
                 }
             }
-            IconButton(
+            AccessibleIconButton(
                 onClick = onTest,
-                enabled = !testing,
-                modifier = Modifier.focusRing(shape = CircleShape)
+                enabled = !testing
             ) {
                 if (testing) {
                     CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
@@ -458,7 +456,7 @@ internal fun WebhookRow(
                     )
                 }
             }
-            IconButton(onClick = onEdit, modifier = Modifier.focusRing(shape = CircleShape)) {
+            AccessibleIconButton(onClick = onEdit) {
                 // #205: the row-action label carries the webhook name so TalkBack
                 // doesn't read a bare "Edit" on every row.
                 Icon(
@@ -469,7 +467,7 @@ internal fun WebhookRow(
                     )
                 )
             }
-            IconButton(onClick = onDelete, modifier = Modifier.focusRing(shape = CircleShape)) {
+            AccessibleIconButton(onClick = onDelete) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(

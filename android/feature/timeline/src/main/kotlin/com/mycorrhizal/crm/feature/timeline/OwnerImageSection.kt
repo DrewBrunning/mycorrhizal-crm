@@ -16,14 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -48,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.resolveServerUri
@@ -229,10 +228,9 @@ fun <T> OwnerImageSection(
 ) {
     if (images.isEmpty() && pendingCount == 0 && !loading) {
         Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
+            AccessibleIconButton(
                 onClick = onAdd,
-                enabled = !busy,
-                modifier = Modifier.focusRing(shape = CircleShape)
+                enabled = !busy
             ) {
                 Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = labels.add)
             }
@@ -258,19 +256,22 @@ fun <T> OwnerImageSection(
         ) {
             items(images, key = { imageId(it) }) { image ->
                 Box {
-                    ImageThumbnail(
-                        model = thumbnailUrl(image),
-                        contentDescription = labels.alt,
-                        size = 72.dp,
-                        sensitivity = sensitivity(image),
-                        onClick = { viewingId = imageId(image) }
-                    )
-                    IconButton(
+                    // Room for the 48dp delete target to overhang the corner (#4601).
+                    Box(modifier = Modifier.padding(top = 12.dp, end = 12.dp)) {
+                        ImageThumbnail(
+                            model = thumbnailUrl(image),
+                            contentDescription = labels.alt,
+                            size = 72.dp,
+                            sensitivity = sensitivity(image),
+                            onClick = { viewingId = imageId(image) }
+                        )
+                    }
+                    AccessibleIconButton(
                         onClick = { onDelete(imageId(image)) },
                         enabled = !busy,
                         modifier = Modifier.align(
                             Alignment.TopEnd
-                        ).size(28.dp).focusRing(shape = CircleShape)
+                        )
                     ) {
                         Icon(
                             Icons.Outlined.Close,
@@ -291,10 +292,9 @@ fun <T> OwnerImageSection(
         if (busy || loading) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp))
         }
-        IconButton(
+        AccessibleIconButton(
             onClick = onAdd,
-            enabled = !busy,
-            modifier = Modifier.focusRing(shape = CircleShape)
+            enabled = !busy
         ) {
             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = labels.add)
         }

@@ -33,7 +33,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -68,6 +67,7 @@ import com.mycorrhizal.crm.model.network.ImageCrop
 import com.mycorrhizal.crm.model.network.PhotoSource
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListBottomPadding
@@ -173,9 +173,8 @@ fun ContactGalleryScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -428,10 +427,10 @@ private fun PhotoMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        IconButton(
+        AccessibleIconButton(
             onClick = { expanded = true },
             enabled = enabled,
-            modifier = Modifier.testTag("photo-menu-${photo.key}").focusRing(shape = CircleShape)
+            modifier = Modifier.testTag("photo-menu-${photo.key}")
         ) {
             Icon(
                 Icons.Outlined.MoreVert,

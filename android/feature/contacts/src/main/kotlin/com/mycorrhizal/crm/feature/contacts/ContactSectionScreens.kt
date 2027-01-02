@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -65,6 +64,7 @@ import com.mycorrhizal.crm.model.network.isProjectedElementId
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.model.util.DateFieldValue
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.DropdownOption
@@ -110,9 +110,8 @@ private fun SectionListScaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -216,15 +215,15 @@ private fun EntryRow(
                 }
                 badges()
             }
-            IconButton(
+            AccessibleIconButton(
                 onClick = onEdit,
-                modifier = Modifier.testTag(editTag).focusRing(shape = CircleShape)
+                modifier = Modifier.testTag(editTag)
             ) {
                 Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.action_edit))
             }
-            IconButton(
+            AccessibleIconButton(
                 onClick = onDelete,
-                modifier = Modifier.testTag(deleteTag).focusRing(shape = CircleShape)
+                modifier = Modifier.testTag(deleteTag)
             ) {
                 Icon(
                     Icons.Outlined.Delete,

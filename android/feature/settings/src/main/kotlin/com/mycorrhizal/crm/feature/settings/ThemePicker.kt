@@ -117,7 +117,7 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
-                    .heightIn(min = ButtonDefaults.MinHeight)
+                    .heightIn(min = 48.dp)
                     .testTag(THEME_PICKER_TAG)
                     .focusRing(ButtonDefaults.outlinedShape)
                     .clip(ButtonDefaults.outlinedShape)

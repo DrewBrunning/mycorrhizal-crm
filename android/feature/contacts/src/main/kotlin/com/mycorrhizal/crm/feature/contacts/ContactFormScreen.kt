@@ -24,7 +24,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +51,7 @@ import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.Phone
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AddressEditor
 import com.mycorrhizal.crm.ui.components.AddressGeocodeState
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
@@ -309,9 +309,8 @@ fun ContactFormContent(
                     label = { Text(stringResource(R.string.contact_kind)) },
                     modifier = Modifier.fillMaxWidth().testTag("contact-kind-field"),
                     trailingIcon = {
-                        IconButton(
-                            onClick = { kindMenuExpanded = true },
-                            modifier = Modifier.focusRing(shape = CircleShape)
+                        AccessibleIconButton(
+                            onClick = { kindMenuExpanded = true }
                         ) {
                             Icon(
                                 Icons.Outlined.KeyboardArrowDown,
@@ -667,7 +666,7 @@ private fun SelectorChipEditor(
                             modifier = Modifier.size(18.dp)
                         )
                     },
-                    modifier = Modifier.height(32.dp).focusRing()
+                    modifier = Modifier.heightIn(min = 48.dp).focusRing()
                 )
                 DropdownMenu(
                     expanded = menuExpanded,

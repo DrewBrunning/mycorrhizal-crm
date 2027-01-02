@@ -4132,6 +4132,30 @@ class ContactDetailScreenTest {
         val RGB_SHIFTS = intArrayOf(16, 8, 0)
     }
 
+    // Issue #4601: 48dp targets that grow with the font scale.
+    @Test
+    fun `an app action chip is at least 48dp tall`() {
+        installSignal()
+        showOnlineServices(
+            profiles(OnlineService(service = "Signal", user = "+15551234567")),
+            listOf(instagramType)
+        )
+        awaitSignalActions()
+        composeTestRule.onNodeWithText("Message").performScrollTo().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `a linked handle is at least 48dp tall`() {
+        showOnlineServices(
+            profiles(
+                OnlineService(service = "LinkedIn", uri = "linkedin.com/in/alice", user = "bob")
+            ),
+            listOf(instagramType)
+        )
+        scrollTo("linkedin.com/in/alice")
+        composeTestRule.onNodeWithText("linkedin.com/in/alice").assertHeightIsAtLeast(48.dp)
+    }
+
     // Issue #4599: the chip's label is its name; a described icon made TalkBack say it twice.
     @Test
     fun `an app action chip is announced once`() {
