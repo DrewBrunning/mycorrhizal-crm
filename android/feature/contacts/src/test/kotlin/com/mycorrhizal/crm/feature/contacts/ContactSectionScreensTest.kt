@@ -6,8 +6,10 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -669,5 +671,22 @@ class ContactSectionScreensTest {
         composeTestRule.onNodeWithTag("organization-edit-o1").assertIsDisplayed()
         composeTestRule.onNodeWithTag("organization-edit-ent-l1").assertDoesNotExist()
         composeTestRule.onNodeWithTag("organization-delete-ent-l1").assertDoesNotExist()
+    }
+
+    // Issue #4603: section titles are headings.
+    @Test
+    fun `a work section title is a heading`() {
+        val vm = viewModel(
+            ContactSectionsUiState(
+                enabledFields = ContactFieldKey.entries.toSet(),
+                record = record()
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme { ContactWorkScreen(onBack = {}, viewModel = vm) }
+        }
+        composeTestRule.onAllNodes(isHeading() and hasText("Organisations"))
+            .onFirst()
+            .assertExists()
     }
 }

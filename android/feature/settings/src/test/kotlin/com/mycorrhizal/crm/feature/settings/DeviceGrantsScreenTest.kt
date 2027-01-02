@@ -2,9 +2,11 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -185,5 +187,23 @@ class DeviceGrantsScreenTest {
         composeTestRule.onNodeWithText("Revoke all devices").performScrollTo().performClick()
 
         composeTestRule.onNodeWithText("will be signed out", substring = true).assertIsDisplayed()
+    }
+
+    // Issue #4599: each Revoke button says which device it revokes.
+    @Test
+    fun `revoke buttons name their device and stay unique when names collide`() {
+        val repository = mockk<DeviceGrantRepository>()
+        coEvery { repository.listDeviceGrants() } returns
+            Result.success(listOf(device(id = 1), device(id = 2), device(id = 3, label = "Tab")))
+
+        setScreen(DeviceGrantsViewModel(repository))
+
+        composeTestRule.onNodeWithContentDescription("Revoke Pixel 8a, last used Never")
+            .performScrollTo().assertHasClickAction()
+        composeTestRule
+            .onNodeWithContentDescription("Revoke Pixel 8a, last used Never (device 2)")
+            .performScrollTo().assertHasClickAction()
+        composeTestRule.onNodeWithContentDescription("Revoke Tab, last used Never")
+            .performScrollTo().assertHasClickAction()
     }
 }

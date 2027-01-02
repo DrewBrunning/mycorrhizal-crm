@@ -386,4 +386,19 @@ class MonicaImportScreenTest {
         composeTestRule.onNodeWithText("monica service error", substring = true)
             .assertDoesNotExist()
     }
+
+    // Issue #4600: each option is one labelled switch row.
+    @Test
+    fun `an import option is one labelled switch row`() {
+        var included: Boolean? = null
+        setContent(
+            MonicaImportUiState(),
+            onIncludeRelationshipsChange = { included = it }
+        )
+        composeTestRule.onNodeWithTag("monica-import-relationships")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .performScrollTo()
+            .performClick()
+        assertEquals(false, included)
+    }
 }

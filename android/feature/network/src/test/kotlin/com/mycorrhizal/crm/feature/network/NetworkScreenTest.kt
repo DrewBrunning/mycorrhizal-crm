@@ -1,7 +1,9 @@
 package com.mycorrhizal.crm.feature.network
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -906,5 +908,40 @@ class NetworkScreenTest {
     fun `the entity toggle shows on a v1_7_0 server`() {
         overlayToggle(AppVersion(1, 7, 0))
         composeTestRule.onNodeWithTag("network-entities-toggle").assertIsDisplayed()
+    }
+
+    // Issue #4603: inline failures are announced.
+    @Test
+    fun `the start-contact error is an assertive live region`() {
+        setContent(
+            uiState = NetworkUiState(
+                fromContactId = 1,
+                fromVCardUid = "",
+                fromName = "",
+                errorRes = com.mycorrhizal.crm.ui.R.string.network_error_no_vcard_uid
+            )
+        )
+        composeTestRule.onNodeWithText("Contact has no VCard UID").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `an inline traversal error with the overlay on is an assertive live region`() {
+        setContent(
+            uiState = state().copy(
+                showEntities = true,
+                entityOverlay = listOf(
+                    EntityOverlayRow(
+                        GraphEntityNode("e-o1", "organisation", "Acme"),
+                        listOf("Alice")
+                    )
+                ),
+                error = com.mycorrhizal.crm.network.ApiError.Client(400, "walk boom")
+            )
+        )
+        composeTestRule.onNodeWithText("walk boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

@@ -363,6 +363,7 @@
     <string name="contact_kind">Soort</string>
     <string name="contact_kind_human">Mens</string>
     <string name="contact_kind_animal">Dier</string>
+    <string name="contact_kind_choose">Soort kiezen</string>
     <string name="contact_language">Taal</string>
     <string name="contact_circles_select">Kring selecteren…</string>
     <string name="contact_tags_select">Tag selecteren…</string>
@@ -831,6 +832,8 @@
     <string name="settings_device_grants_never_used">Nooit</string>
     <string name="settings_device_grants_unnamed">Naamloos apparaat</string>
     <string name="settings_device_grants_revoke">Intrekken</string>
+    <string name="settings_device_grants_revoke_named">%1$s intrekken, laatst gebruikt %2$s</string>
+    <string name="settings_device_grants_revoke_named_duplicate">%1$s intrekken, laatst gebruikt %2$s (apparaat %3$d)</string>
     <string name="settings_device_grants_revoking">Intrekken…</string>
     <string name="settings_device_grants_revoke_all">Alle apparaten intrekken</string>
     <string name="settings_device_grants_revoke_all_title">Alle apparaten intrekken?</string>
@@ -2197,6 +2200,7 @@
     <string name="bulk_edit_fields">Velden bewerken</string>
     <string name="bulk_edit_fields_hint">Alleen velden die je invult of op Wissen zet, worden gewijzigd. Al het andere blijft zoals het is.</string>
     <string name="bulk_edit_fields_clear">Wissen</string>
+    <string name="bulk_edit_fields_clear_named">%1$s wissen</string>
     <string name="bulk_edit_fields_apply">Toepassen</string>
     <string name="bulk_field_organization">Organisatie</string>
     <string name="bulk_field_department">Afdeling</string>
