@@ -43,6 +43,8 @@ for sha in "$@"; do
     ancestor=true
     changed="$(git diff --name-only "$sha" "$head_commit" | jq -R . | jq -s -c .)"
   fi
-  out="$(printf '%s' "$out" | jq -c --arg sha "$sha" --argjson ancestor "$ancestor" --argjson changed "$changed" '. + {($sha): {ancestor: $ancestor, changed: $changed}}')"
+  # $changed goes on stdin, never as an argument: Linux caps one argument at
+  # 128 KiB, which a release-sized diff exceeds (issue #4609).
+  out="$(printf '%s\n%s\n' "$out" "$changed" | jq -c -s --arg sha "$sha" --argjson ancestor "$ancestor" '.[0] + {($sha): {ancestor: $ancestor, changed: .[1]}}')"
 done
 printf '%s\n' "$out"
