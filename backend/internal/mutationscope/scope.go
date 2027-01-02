@@ -141,9 +141,9 @@ var Scopes = []Scope{
 			"monica_import_session.go",
 			"source_import_session.go",
 		},
-		Efficacy:       81,
+		Efficacy:       95,
 		MutantCoverage: 92,
-		Reason: "Floor reviewed 2027-01-02 (issue #4596): 790/966 mutants killed locally with gremlins v0.10.2. Floor unchanged and below 95: the survivors are not reviewed yet, issue #4650. " +
+		Reason: "Floor raised 2027-01-02 (issue #4650): 950/967 covered mutants killed locally with gremlins v0.10.2 (98.2%). The 17 remaining survivors are 12 equivalent guards (trimmed leading separators, non-empty slice copies, pair-normalisation/loop-bound ties, 200-rune truncation, first-use accumulation, empty relationship/avatar calls) and 5 that need fixtures impractical for the unit suite (100 MiB upload copy limit x2, 20k-contact and 200k-record caps, >30s stalled avatar timeout). " +
 			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 790/966 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
