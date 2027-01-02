@@ -5,7 +5,7 @@ unleash:
     exclude-files:
         - ^handler\.go$
     threshold:
-        efficacy: 78
+        efficacy: 88
         mutant-coverage: 85
 mutants:
     invert-logical:
