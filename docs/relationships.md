@@ -32,6 +32,12 @@ Open **Network** in the sidebar.
 
 **Households** groups the people and pets who share a home. Households power shared-address suggestions and a combined card and gift list. Choose **Suggest households** to see contacts who share an address but are not yet in a household together; nothing is created until you accept a suggestion.
 
+**Circles**, **Tags** and **Households** share a switcher at the top of the page.
+
+### Apply a household's address to its members
+
+On a household's page, **Apply address to members** copies the shared address onto its current members. Choose a mode: **Fill empty home addresses** only adds the address where there is none, and **Replace home addresses** also overwrites existing ones. A preview shows what will happen to each person before anything changes. Pets and people who are no longer members are skipped, and so is anyone whose contact changed after the preview. If the address matches a private or secret address, you have to confirm that before it is applied.
+
 ## Organisations, places and pets
 
 Organisations, places and pets (for example an employer, a favourite café or a dog) are their own kind of record, linked to contacts from a contact's **Organisations, places & pets** tab. A value that comes from one of them is shown as "from <name>" and is never edited as the contact's own.

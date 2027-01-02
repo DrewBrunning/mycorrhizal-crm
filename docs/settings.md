@@ -6,9 +6,11 @@ nav_order: 6
 
 # User Settings
 
+Settings on the web and on Android are grouped the same way: **Account**, **Appearance**, **Privacy & security**, **Contacts & fields**, **Tracking & notifications**, **Integrations**, **Administration** (administrators only) and **About**. On the web, Sharing, Organisations, places & pets, the Audit log and Data are sidebar entries of their own rather than Settings pages.
+
 ## Language
 
-The interface is available in **English**, **Deutsch** (German), **Italiano** (Italian), **Español** (Spanish) and **Français** (French). The language change takes effect immediately.
+The interface is available in **English**, **Deutsch** (German), **Italiano** (Italian), **Español** (Spanish), **Français** (French) and **Nederlands** (Dutch). The language change takes effect immediately.
 
 Your language preference is also used by the backend for notifications — reminder emails, and the messages sent to ntfy, Gotify and browser push. Backend messages (especially errors) always stay in English.
 

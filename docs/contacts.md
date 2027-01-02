@@ -17,8 +17,8 @@ Open **Contacts** in the sidebar. Type in **Search contacts** to narrow the list
 
 - pick **Filter by circle** to show one group of people,
 - change **Sort**,
-- use the **All**, **Favorites** and **Has contact info** pills above the list (shortcuts for the same two filters); each shows how many contacts match, and **All** clears both,
-- turn on **Show favorites** to see only starred contacts,
+- use the **All**, **Favourites** and **Has contact info** pills above the list (shortcuts for the same two filters); each shows how many contacts match, and **All** clears both,
+- turn on **Show favourites** to see only starred contacts,
 - turn on **Only with contact info** to hide contacts with no email, phone or address,
 - turn on **Show archived** to see contacts you have archived.
 
@@ -29,6 +29,14 @@ Search also finds **custom-field values**. Search for a detail you remember, suc
 - a **normal** field matches with an excerpt of the value;
 - a **private** field matches only where private data is allowed: your own organisations, places and pets, or the API or an MCP assistant when you ask for sensitive data. The result then names the field but never shows the value. Elsewhere, including contact search in the web app, a private value does not match;
 - a **secret** field never matches.
+
+### Saved views
+
+When you have a search, filter or sort you use often, choose **Save view** next to **Saved views** and give it a name. Choose the view's name to apply it again. Each view's menu has **Rename** and **Delete**; deleting a view does not affect your contacts. If a view's circle has since been deleted, the view still opens and says the circle was left out. Saved views are kept on the server for your account and are not part of an account bundle.
+
+### List, Network and Map
+
+The switcher at the top of the page moves between the contact **List**, the [Network](relationships.html) graph and the [Map](map.html).
 
 ## Add a contact
 
@@ -44,10 +52,10 @@ Choose a contact in the list to open it.
 
 ![A contact's page with its header, tabs and details](assets/screenshots/contact-detail.png)
 
-- The **header** shows the contact's name, a star to mark a favorite, and their circles and tags. The badge next to the name (for example *Healthy*) shows how you are doing against the contact rhythm you set for them; see **Cadence & follow-up** below.
+- The **header** shows the contact's name, a star to mark a favourite, and their circles and tags. The badge next to the name (for example *Healthy*) shows how you are doing against the contact rhythm you set for them; see **Cadence & follow-up** below.
 - The buttons at the top right are **Stay in touch**, **Prep view**, **Share contact** and **More**.
 - The tabs organise the rest: **Overview**, **Skills & interests**, **Work**, **Organisations, places & pets**, **People**, **Timeline**, **Cadence & follow-up**, **Data verification**, **Gifts** and **Occasions**.
-- **Overview** holds the basic details (birthday, phone, email, address and more). Use **Customize fields** to choose which fields appear; fields you hide keep their data. [Settings](settings.html#contact-fields-and-hide-empty-fields) explains the same choice for all contacts.
+- **Overview** holds the basic details (birthday, phone, email, address and more). Use **Customise fields** to choose which fields appear; fields you hide keep their data. [Settings](settings.html#contact-fields-and-hide-empty-fields) explains the same choice for all contacts.
 - To set a profile picture, choose the contact's photo (or initials) at the top left. You can browse for a file, drag one in, fetch an image from a URL or choose one from Immich. You can also paste a screenshot or a copied image while the dialog is open; it goes straight to cropping. Pasting text, or pasting into the URL field, works as before.
 - Phone numbers that start with **+** are shown in international format, and addresses use their country's line order. The country field is a searchable list that still accepts any text.
 
