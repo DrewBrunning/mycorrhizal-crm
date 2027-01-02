@@ -95,6 +95,7 @@ func TestSyncCollectionPage_ClassifiesResponses(t *testing.T) {
 <D:response><D:href>/book</D:href><D:propstat><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
 <D:response><D:href>/book/changed.vcf</D:href><D:propstat><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat><D:propstat><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
 <D:response><D:href>/book/gone.vcf</D:href><D:status>HTTP/1.1 404 Not Found</D:status></D:response>
+<D:response><D:href>/book/dead.vcf</D:href><D:status>HTTP/1.1 410 Gone</D:status><D:propstat><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
 <D:sync-token>next</D:sync-token></D:multistatus>`))
 	}))
 	defer server.Close()
@@ -106,7 +107,7 @@ func TestSyncCollectionPage_ClassifiesResponses(t *testing.T) {
 	assert.Equal(t, "next", page.SyncToken)
 	require.Len(t, page.changed, 1, "the collection itself is not a changed card")
 	assert.Equal(t, "/book/changed.vcf", page.changed[0].Path)
-	assert.Equal(t, []string{"/book/gone.vcf"}, page.deleted)
+	assert.Equal(t, []string{"/book/gone.vcf", "/book/dead.vcf"}, page.deleted, "a response status beats its propstats")
 }
 
 func TestStripBundleProjectedEchoes(t *testing.T) {
