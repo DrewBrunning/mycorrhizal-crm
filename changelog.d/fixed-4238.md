@@ -1,1 +1,0 @@
-- **Android: a per-app language keeps your region** ([#4238](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4238)): choosing a language no longer drops the device region, so dates, week start, addresses and phone numbers still follow where you are.

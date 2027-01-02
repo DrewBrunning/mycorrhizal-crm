@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -18,12 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -41,6 +41,8 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +51,7 @@ import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.Phone
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AddressEditor
 import com.mycorrhizal.crm.ui.components.AddressGeocodeState
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
@@ -306,11 +309,13 @@ fun ContactFormContent(
                     label = { Text(stringResource(R.string.contact_kind)) },
                     modifier = Modifier.fillMaxWidth().testTag("contact-kind-field"),
                     trailingIcon = {
-                        IconButton(
-                            onClick = { kindMenuExpanded = true },
-                            modifier = Modifier.focusRing(shape = CircleShape)
+                        AccessibleIconButton(
+                            onClick = { kindMenuExpanded = true }
                         ) {
-                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
+                            Icon(
+                                Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = stringResource(R.string.contact_kind_choose)
+                            )
                         }
                     }
                 )
@@ -350,7 +355,6 @@ fun ContactFormContent(
                     onValueChange = onAmbientChange,
                     role = Role.Switch
                 ),
-            headlineContent = { Text(stringResource(R.string.contact_ambient_toggle)) },
             supportingContent = { Text(stringResource(R.string.ambient_explainer)) },
             trailingContent = {
                 Switch(
@@ -359,7 +363,7 @@ fun ContactFormContent(
                     modifier = Modifier.focusRing(shape = CircleShape)
                 )
             }
-        )
+        ) { Text(stringResource(R.string.contact_ambient_toggle)) }
 
         // Issue #832: Card.kind (RFC 9553 §2.1.4) — the real `cardKind` toggle key. An
         // edit-only field on web too (no detail-screen counterpart there either).
@@ -629,18 +633,22 @@ private fun SelectorChipEditor(
             modifier = Modifier.fillMaxWidth()
         ) {
             selected.forEach { name ->
-                InputChip(
-                    selected = true,
+                // #4599: a "remove" button, not a checked toggle (as ChipEditorRow, #2624).
+                val removeLabel = stringResource(R.string.contact_chip_remove_named, name)
+                AssistChip(
                     onClick = { onToggle(name) },
                     label = { Text(name) },
                     trailingIcon = {
                         Icon(
                             Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.contact_remove),
+                            contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    modifier = Modifier.focusRing()
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = removeLabel }
+                        .focusRing()
                 )
             }
         }
@@ -648,7 +656,7 @@ private fun SelectorChipEditor(
         if (addable.isNotEmpty()) {
             var menuExpanded by remember { mutableStateOf(false) }
             Box(modifier = Modifier.padding(top = 4.dp)) {
-                androidx.compose.material3.AssistChip(
+                AssistChip(
                     onClick = { menuExpanded = true },
                     label = { Text(selectLabel) },
                     leadingIcon = {
@@ -658,7 +666,7 @@ private fun SelectorChipEditor(
                             modifier = Modifier.size(18.dp)
                         )
                     },
-                    modifier = Modifier.height(32.dp).focusRing()
+                    modifier = Modifier.heightIn(min = 48.dp).focusRing()
                 )
                 DropdownMenu(
                     expanded = menuExpanded,

@@ -53,6 +53,13 @@ func (h CadenceHealth) withAmbient(reason string) CadenceHealth {
 	return h
 }
 
+// civilToday is now's calendar date as a UTC civil day, safe for day
+// arithmetic in zones that skip or repeat hours or whole days.
+func civilToday(now time.Time) time.Time {
+	y, m, d := now.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
 // calendarDaysBetween counts whole calendar days from a to b (negative when
 // b precedes a), comparing each argument's own calendar date (its Date() in
 // its own location). The difference is taken between the two dates as UTC

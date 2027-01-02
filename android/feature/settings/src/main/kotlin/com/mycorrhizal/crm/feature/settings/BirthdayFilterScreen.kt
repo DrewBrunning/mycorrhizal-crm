@@ -53,6 +53,25 @@ private const val MODE_EXCLUDE = "exclude"
 @Composable
 fun BirthdayFilterScreen(onBack: () -> Unit, viewModel: BirthdayFilterViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    BirthdayFilterContent(
+        state = state,
+        onBack = onBack,
+        onRetry = viewModel::load,
+        onModeSelected = viewModel::setMode,
+        onToggleCircle = viewModel::toggleCircle,
+        onSave = viewModel::save
+    )
+}
+
+@Composable
+fun BirthdayFilterContent(
+    state: BirthdayFilterUiState,
+    onBack: () -> Unit = {},
+    onRetry: () -> Unit = {},
+    onModeSelected: (String) -> Unit = {},
+    onToggleCircle: (String) -> Unit = {},
+    onSave: () -> Unit = {}
+) {
     val loadError = state.loadError
     SettingsScaffold(
         title = stringResource(R.string.settings_birthday_filter_title),
@@ -68,16 +87,16 @@ fun BirthdayFilterScreen(onBack: () -> Unit, viewModel: BirthdayFilterViewModel 
 
             loadError != null -> ErrorState(
                 error = loadError,
-                onRetry = viewModel::load,
+                onRetry = onRetry,
                 modifier = padding.fillMaxSize()
             )
 
             else -> SettingsColumn(modifier = padding) {
                 BirthdayFilterForm(
                     state = state,
-                    onModeSelected = viewModel::setMode,
-                    onToggleCircle = viewModel::toggleCircle,
-                    onSave = viewModel::save
+                    onModeSelected = onModeSelected,
+                    onToggleCircle = onToggleCircle,
+                    onSave = onSave
                 )
             }
         }

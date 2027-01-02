@@ -804,6 +804,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Like [updateDateFormat]: the session, and so the screens, change only once saved. */
+    fun updateTimeFormat(timeFormat: String) {
+        val current = _uiState.value.session.timeFormat
+        if (timeFormat == current) return
+        viewModelScope.launch {
+            authRepository.updateTimeFormat(timeFormat)
+        }
+    }
+
     fun setThemePreference(preference: String) {
         viewModelScope.launch {
             appSettings.setThemePreference(preference)

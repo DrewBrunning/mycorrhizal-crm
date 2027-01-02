@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.ContactSubscription
@@ -91,12 +90,18 @@ internal fun ContactSubscriptionRow(
                     )
                 }
             }
+            // Two lines, so a long URL never hides when it last synced (#4602).
             Text(
-                text = "${subscription.url} — ${lastSyncedLine(subscription.lastSyncedAt)}",
+                text = subscription.url,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = lastSyncedLine(subscription.lastSyncedAt),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             SyncHealthSection(
                 consecutiveFailures = subscription.consecutiveFailures,
@@ -266,7 +271,7 @@ internal fun ContactSubscriptionEditorDialog(
                     label = { Text(passwordLabel) },
                     enabled = !draft.clearPassword,
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    secure = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     supportingText = if (hasPassword || passwordLost || passwordTooLong) {
                         {

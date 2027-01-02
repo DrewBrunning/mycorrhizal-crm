@@ -1,1 +1,0 @@
-- **Cadence and birthday notifications no longer replace each other on Android** ([#4200](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4200)): all of them now stay in the notification shade.

@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -362,7 +363,6 @@ fun FieldDefinitionFormContent(
                 onValueChange = onMultiChange,
                 role = Role.Switch
             ),
-            headlineContent = { Text(stringResource(R.string.settings_custom_fields_multi)) },
             trailingContent = {
                 Switch(
                     checked = state.multi,
@@ -370,7 +370,7 @@ fun FieldDefinitionFormContent(
                     modifier = Modifier.focusRing(shape = CircleShape)
                 )
             }
-        )
+        ) { Text(stringResource(R.string.settings_custom_fields_multi)) }
 
         when (state.type) {
             "string", "text" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

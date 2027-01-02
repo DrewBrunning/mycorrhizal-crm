@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -69,10 +70,7 @@ import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.menuItemFocusRing
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import com.mycorrhizal.crm.ui.formatInstantWithSeconds
 
 /**
  * M16: the read-only audit log (mirroring web's AuditPage over T18/T60's
@@ -425,7 +423,7 @@ internal fun AuditEventRow(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = formatAuditTime(event.createdAt),
+                    text = formatInstantWithSeconds(event.createdAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -540,7 +538,7 @@ private fun AuditUndoDialog(
                     text = stringResource(
                         R.string.audit_undo_confirm_message,
                         entityTypeLabel(event.entityType),
-                        formatAuditTime(event.createdAt)
+                        formatInstantWithSeconds(event.createdAt)
                     )
                 )
                 Text(
@@ -584,19 +582,4 @@ fun entityTypeLabel(token: String): String = when (token) {
     AuditEntityTypes.HOUSEHOLD -> stringResource(R.string.audit_entity_types_household)
     AuditEntityTypes.REMINDER -> stringResource(R.string.audit_entity_types_reminder)
     else -> token
-}
-
-/**
- * Audit timestamps need date + time (multiple events can share a day), so this
- * uses the device locale rather than the date-only DateFormat preference
- * (mirroring web's formatDateTime → toLocaleString).
- */
-private fun formatAuditTime(iso: String?): String {
-    if (iso.isNullOrBlank()) return ""
-    return runCatching {
-        val instant = Instant.parse(iso)
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-            .withZone(ZoneId.systemDefault())
-            .format(instant)
-    }.getOrDefault(iso)
 }

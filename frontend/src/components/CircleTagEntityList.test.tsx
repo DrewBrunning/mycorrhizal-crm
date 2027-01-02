@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { loseFocus, pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import { ApiError } from '../api/client';
 import CircleTagEntityList, { type CircleTagEntityListItem } from './CircleTagEntityList';
@@ -279,4 +281,43 @@ test('other rename failures do not render an inline duplicate message and stay i
   expect(screen.queryByText('A circle with this name already exists')).not.toBeInTheDocument();
   expect(screen.queryByText('boom')).not.toBeInTheDocument();
   expect(screen.getByDisplayValue('Work')).toBeInTheDocument();
+});
+
+test('a failed create returns focus to the add button', async () => {
+  const request = deferred<void>();
+  renderList({ onCreate: () => request.promise });
+  fireEvent.change(screen.getByPlaceholderText('New circle name'), { target: { value: 'Gym' } });
+  const button = screen.getByRole('button', { name: 'Add Circle' });
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+test('a failed rename returns focus to the save button', async () => {
+  const request = deferred<void>();
+  renderList({ onRename: () => request.promise });
+  fireEvent.click(screen.getAllByRole('button', { name: /^(Edit|Rename)\b/ })[0]);
+  const button = screen.getByRole('button', { name: /^Save\b/ });
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+// The caller reports a failed delete itself and resolves: the row stays.
+test('a failed delete returns focus to the delete button', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const request = deferred<void>();
+  renderList({ onDelete: () => request.promise });
+  const button = screen.getAllByRole('button', { name: /^Delete\b/ })[0];
+
+  button.focus();
+  fireEvent.click(button);
+  await loseFocus(button);
+  request.resolve();
+
+  await waitFor(() => expect(button).toHaveFocus());
 });

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import {
   type ContactSubscription,
@@ -539,4 +540,33 @@ test('a dialog opened during the first sync can still be cancelled (#4439)', asy
   fireEvent.click(screen.getByRole('button', { name: /add address book/i }));
   attemptDismiss('Cancel');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a failed sync returns focus to its button', async () => {
+  vi.mocked(getContactSubscriptions).mockResolvedValue([sub()]);
+  const request = deferred<never>();
+  vi.mocked(syncContactSubscription).mockReturnValue(request.promise);
+  render(<ContactSyncSettings />);
+  const button = await screen.findByRole('button', { name: 'Sync now' });
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+test('a failed delete returns focus to the confirm button', async () => {
+  vi.mocked(getContactSubscriptions).mockResolvedValue([sub()]);
+  const request = deferred<never>();
+  vi.mocked(deleteContactSubscription).mockReturnValue(request.promise);
+  render(<ContactSyncSettings />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Delete / }));
+  const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
+    name: 'Delete',
+  });
+
+  await pressAndLoseFocus(confirm);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(confirm).toHaveFocus());
 });

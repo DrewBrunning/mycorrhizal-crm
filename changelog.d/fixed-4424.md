@@ -1,1 +1,0 @@
-- **Editing a contact on Android keeps every organisation department** ([#4424](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4424)): saving no longer drops the second and later departments of an organisation, or the sort name of the first.

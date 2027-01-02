@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import i18n from '../i18n/config';
 import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import { formatDateTime } from '../timeFormat';
 import NotificationSettings from './NotificationSettings';
 
@@ -1455,4 +1457,72 @@ test('a failed browser removal does not move focus when the list reloads later (
     subscribePush.mockReset();
     vi.restoreAllMocks();
   }
+});
+
+describe('keyboard focus after a failed request (#4567)', () => {
+  const ready = {
+    ...emptyConfig,
+    ntfy_url: 'https://ntfy.example.com',
+    ntfy_topic: 'crm',
+    gotify_url: 'https://gotify.example.com',
+    gotify_has_token: true,
+    notify_ntfy: true,
+    notify_gotify: true,
+    notify_push: true,
+  };
+
+  async function renderReady(gate: Promise<never>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        if (method !== 'GET') return gate;
+        const body = url.includes('/notifications/config')
+          ? ready
+          : url.includes('/push-subscriptions')
+            ? { subscriptions: [{ id: 1, endpoint: 'https://push.example.com/a' }] }
+            : url.includes('/notifications/health')
+              ? emptyHealth
+              : { devices: [] };
+        return { ok: true, json: async () => body };
+      }),
+    );
+    render(
+      <SnackbarProvider>
+        <NotificationSettings />
+      </SnackbarProvider>,
+    );
+    await screen.findByText('Send reminders via ntfy');
+  }
+
+  test.each([
+    ['save', () => screen.getByRole('button', { name: /^Save/ })],
+    ['ntfy test', () => screen.getAllByRole('button', { name: 'Send test notification' })[0]],
+    ['gotify test', () => screen.getAllByRole('button', { name: 'Send test notification' })[1]],
+    ['push test', () => screen.getAllByRole('button', { name: 'Send test notification' })[2]],
+  ])('%s', async (_name, find) => {
+    const request = deferred<never>();
+    await renderReady(request.promise);
+    await waitFor(() => expect(find()).toBeEnabled());
+    const button = find();
+
+    await pressAndLoseFocus(button);
+    request.reject(new Error('nope'));
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  test('enable push', async () => {
+    supportsPush.mockReturnValue(true);
+    const request = deferred<never>();
+    subscribePush.mockReturnValue(request.promise);
+    await renderReady(new Promise<never>(() => {}));
+    const button = screen.getByRole('button', { name: /enable.*browser/i });
+
+    await pressAndLoseFocus(button);
+    request.reject(new Error('push denied'));
+
+    await waitFor(() => expect(button).toHaveFocus());
+    supportsPush.mockReturnValue(false);
+  });
 });

@@ -2252,6 +2252,12 @@
       "branches": 100,
       "branchesTotal": 5
     },
+    "src/hooks/useDisabledFocusRecovery.ts": {
+      "lines": 100,
+      "linesTotal": 30,
+      "branches": 96,
+      "branchesTotal": 25
+    },
     "src/hooks/useDiscardGuard.ts": {
       "lines": 100,
       "linesTotal": 31,
@@ -2443,6 +2449,12 @@
       "linesTotal": 9,
       "branches": 100,
       "branchesTotal": 2
+    },
+    "src/hooks/useRefocusAfterFailure.ts": {
+      "lines": 100,
+      "linesTotal": 13,
+      "branches": 100,
+      "branchesTotal": 13
     },
     "src/hooks/useRelationshipEdges.ts": {
       "lines": 100,
@@ -2791,6 +2803,12 @@
       "linesTotal": 6,
       "branches": 100,
       "branchesTotal": 6
+    },
+    "src/testSupport/focus.ts": {
+      "lines": 100,
+      "linesTotal": 6,
+      "branches": 100,
+      "branchesTotal": 0
     },
     "src/testSupport/timeZone.ts": {
       "lines": 100,
@@ -3186,6 +3204,12 @@
       "lines": 100,
       "linesTotal": 2,
       "branches": 100,
+      "branchesTotal": 0
+    },
+    "src/vitest-jest-dom.d.ts": {
+      "lines": 0,
+      "linesTotal": 0,
+      "branches": 0,
       "branchesTotal": 0
     },
     "src/webauthnCeremony.ts": {

@@ -2,10 +2,15 @@ package com.mycorrhizal.crm.feature.relationships
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -501,5 +506,33 @@ class RelationshipsScreenTest {
         composeTestRule.onAllNodesWithText(str(R.string.relationships_suggested_section))
             .assertCountEquals(2)
         composeTestRule.onNodeWithText(str(R.string.relationships_accept)).assertIsDisplayed()
+    }
+
+    // Issue #4603: the inline load error is announced.
+    @Test
+    fun `the inline no-UID error is an assertive live region`() {
+        val edgeRepository = mockk<RelationshipEdgeRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery { contactRepository.getContact(5) } returns Result.success(
+            ContactRecordResponse(id = 5, card = Card())
+        )
+        val vm = RelationshipsViewModel(
+            edgeRepository,
+            contactRepository,
+            SavedStateHandle(mapOf("contactId" to 5))
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                RelationshipsScreen(onBack = {}, onNavigateToContact = {}, viewModel = vm)
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodes(
+            hasText(str(R.string.relationships_error_no_vcard_uid)) and
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Assertive
+                )
+        ).onFirst().assertExists()
     }
 }

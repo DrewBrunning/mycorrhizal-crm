@@ -1,1 +1,0 @@
-- **Circle and Tag Triage is complete and translated** ([#4438](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4438)): circles, tags and contacts beyond the first 100 are now found, and failures are no longer shown as English or technical text.

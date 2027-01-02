@@ -1,5 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import RelationshipSuggestionsInbox from './RelationshipSuggestionsInbox';
 
@@ -306,5 +309,31 @@ test('ignores the names of a superseded load that arrive last', async () => {
   });
 
   expect(screen.getByText('Newer · Parent · Newer')).toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
+
+test.each([
+  ['accept', /^Accept\b/],
+  ['reject', /^Reject\b/],
+])('a failed %s returns focus to its button', async (_name, label) => {
+  const request = deferred<never>();
+  stubFetch([edge]);
+  const read = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) =>
+      (init?.method ?? 'GET') === 'GET' ? read(url, init) : request.promise,
+    ),
+  );
+  const errors = silenceAppConsoleErrors();
+  render(<RelationshipSuggestionsInbox loadKey={0} />);
+  const button = await screen.findByRole('button', { name: label });
+
+  await pressAndLoseFocus(button);
+  request.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
+  errors.mockRestore();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

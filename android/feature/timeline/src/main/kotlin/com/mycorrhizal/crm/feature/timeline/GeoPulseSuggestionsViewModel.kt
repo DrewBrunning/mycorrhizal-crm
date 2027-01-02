@@ -96,7 +96,7 @@ class GeoPulseSuggestionsViewModel @Inject constructor(private val repository: G
     }
 }
 
-private fun parseStayInstant(timestamp: String): Instant? =
+internal fun parseStayInstant(timestamp: String): Instant? =
     runCatching { OffsetDateTime.parse(timestamp).toInstant() }.getOrNull()
 
 /**
@@ -112,8 +112,3 @@ fun stayPrefillDate(timestamp: String, zone: ZoneId, fallbackDate: String): Stri
         LocalTime.MIDNIGHT
     ).atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 }
-
-/** The stay's start time as HH:mm in [zone] (the same zone the lookup defined the day in). */
-fun formatStayTime(timestamp: String, zone: ZoneId): String = parseStayInstant(
-    timestamp
-)?.atZone(zone)?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: timestamp

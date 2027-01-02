@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Contact, getContactsByUid } from '../api/contacts';
 import { type AddressHouseholdSuggestion, formatSuggestionAddress } from '../api/households';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { handleFetchError } from '../utils/errorHandler';
 
 // T40:
@@ -62,6 +63,8 @@ export default function AddressHouseholdSuggestions({
         setContactsByUid(new Map());
       });
   }, [allUids]);
+
+  const refocus = useRefocusAfterFailure(`${pendingUid}:${busy}`);
 
   if (suggestions.length === 0) {
     return (
@@ -142,7 +145,10 @@ export default function AddressHouseholdSuggestions({
                       size="small"
                       startIcon={<CheckIcon />}
                       disabled={busy || isPending}
-                      onClick={() => void run(suggestion, 'accept')}
+                      onClick={(e) => {
+                        refocus(e.currentTarget);
+                        void run(suggestion, 'accept');
+                      }}
                     >
                       {t('household.acceptSuggestion')}
                     </Button>
@@ -151,7 +157,10 @@ export default function AddressHouseholdSuggestions({
                       size="small"
                       startIcon={<CloseIcon />}
                       disabled={busy || isPending}
-                      onClick={() => void run(suggestion, 'dismiss')}
+                      onClick={(e) => {
+                        refocus(e.currentTarget);
+                        void run(suggestion, 'dismiss');
+                      }}
                     >
                       {t('household.dismissSuggestion')}
                     </Button>

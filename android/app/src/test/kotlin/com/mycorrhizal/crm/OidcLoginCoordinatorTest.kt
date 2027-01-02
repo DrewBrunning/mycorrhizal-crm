@@ -168,6 +168,16 @@ class OidcLoginCoordinatorTest {
             )
         }
 
+    @Test
+    fun `start without a server profile saves nothing and opens no browser`() = runTest {
+        val h = Harness()
+
+        h.coordinator().start("")
+
+        assertNull(h.pending.request)
+        assertEquals(emptyList<String>(), h.launched)
+    }
+
     // --- onCallback: ignored/failed returns ---
 
     @Test
@@ -229,6 +239,20 @@ class OidcLoginCoordinatorTest {
         h.now += OIDC_PENDING_REQUEST_TTL_MILLIS + 1
 
         val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Failed, outcome)
+        coVerify(exactly = 0) { h.auth.completeOidcNativeLogin(any(), any()) }
+    }
+
+    @Test
+    fun `without an injected clock the TTL is measured against the wall clock`() = runTest {
+        val h = Harness()
+        h.withServer()
+        // Stamped at the epoch, so it is expired whatever the wall clock says.
+        h.pending.request = OidcPendingRequest("state-a", "verifier-a", 0L)
+        val coordinator = OidcLoginCoordinator(h.session, h.auth, h.pending, {}, h.deviceGrants)
+
+        val outcome = coordinator.onCallback(success(state = "state-a"))
 
         assertEquals(OidcCallbackOutcome.Failed, outcome)
         coVerify(exactly = 0) { h.auth.completeOidcNativeLogin(any(), any()) }
@@ -306,6 +330,24 @@ class OidcLoginCoordinatorTest {
                 h.deviceGrants.linkStoredGrantToCurrentSession()
             }
         }
+
+    /** The return link carries `language` and `date_format` only, so this one is the profile's. */
+    @Test
+    fun `an OIDC sign-in takes the time format from the profile`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-1")
+        coEvery { h.auth.fetchCurrentUser() } returns
+            Result.success(UserProfile(id = 7, username = "alice", timeFormat = "24h"))
+
+        assertEquals(
+            OidcCallbackOutcome.Succeeded,
+            h.coordinator().onCallback(success(state = "state-a"))
+        )
+
+        assertEquals("24h", h.session.observeSession().first().timeFormat)
+    }
 
     @Test
     fun `an OIDC profile without an id skips the grant owner check`() = runTest {

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -23,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -87,9 +85,8 @@ fun OccasionAttendeesScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -271,9 +268,8 @@ fun OccasionAttendeesScreen(
                             )
                             val uid = contact.uid
                             if (uid != null) {
-                                IconButton(
-                                    onClick = { viewModel.addAttendee(uid) },
-                                    modifier = Modifier.focusRing(shape = CircleShape)
+                                AccessibleIconButton(
+                                    onClick = { viewModel.addAttendee(uid) }
                                 ) {
                                     Icon(
                                         Icons.Outlined.Add,
@@ -344,7 +340,11 @@ private fun AttendeeRow(
                 onClick = { expanded = true },
                 modifier = Modifier.buttonFocusRing()
             ) {
-                Text(rsvpLabel(attendee.rsvp), maxLines = 1)
+                Text(
+                    rsvpLabel(attendee.rsvp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 OccasionRsvp.ALL.forEach { option ->

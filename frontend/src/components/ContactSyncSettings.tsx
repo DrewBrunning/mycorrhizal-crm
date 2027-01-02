@@ -38,6 +38,7 @@ import {
   syncContactSubscription,
   updateContactSubscription,
 } from '../api/contactSubscriptions';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatLocalDate, formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { daysSince, terminalReasonKey } from '../utils/syncHealth';
@@ -177,6 +178,8 @@ export default function ContactSyncSettings() {
     if (created) await handleSync(created);
   };
 
+  const refocus = useRefocusAfterFailure(`${Object.values(syncing).join()}:${deleting}:${loading}`);
+
   const handleDeleteConfirm = async () => {
     if (!toDelete) return;
     setDeleting(true);
@@ -312,7 +315,7 @@ export default function ContactSyncSettings() {
               </Alert>
             )}
 
-            {loading ? (
+            {loading && subscriptions.length === 0 ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
                 <CircularProgress size={24} />
               </Box>
@@ -332,7 +335,10 @@ export default function ContactSyncSettings() {
                           <span>
                             <IconButton
                               size="small"
-                              onClick={() => void handleSync(sub)}
+                              onClick={(e) => {
+                                refocus(e.currentTarget);
+                                void handleSync(sub);
+                              }}
                               disabled={!!syncing[sub.id]}
                               aria-label={t('settings.contactSync.syncNow')}
                             >
@@ -517,7 +523,10 @@ export default function ContactSyncSettings() {
           <Button
             color="error"
             variant="contained"
-            onClick={() => void handleDeleteConfirm()}
+            onClick={(e) => {
+              refocus(e.currentTarget);
+              void handleDeleteConfirm();
+            }}
             disabled={deleting}
           >
             {t('common.delete')}

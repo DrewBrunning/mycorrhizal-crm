@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -48,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -63,6 +64,7 @@ import com.mycorrhizal.crm.model.network.isProjectedElementId
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.model.util.DateFieldValue
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.DropdownOption
@@ -108,9 +110,8 @@ private fun SectionListScaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -165,7 +166,8 @@ private fun SectionHeading(text: String, action: (@Composable () -> Unit)? = nul
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() }
         )
         action?.invoke()
     }
@@ -213,15 +215,15 @@ private fun EntryRow(
                 }
                 badges()
             }
-            IconButton(
+            AccessibleIconButton(
                 onClick = onEdit,
-                modifier = Modifier.testTag(editTag).focusRing(shape = CircleShape)
+                modifier = Modifier.testTag(editTag)
             ) {
                 Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.action_edit))
             }
-            IconButton(
+            AccessibleIconButton(
                 onClick = onDelete,
-                modifier = Modifier.testTag(deleteTag).focusRing(shape = CircleShape)
+                modifier = Modifier.testTag(deleteTag)
             ) {
                 Icon(
                     Icons.Outlined.Delete,

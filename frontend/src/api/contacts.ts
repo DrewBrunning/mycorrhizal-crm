@@ -7,6 +7,7 @@ import {
   parseErrorResponse,
 } from './client';
 import { isProjectedElementId } from './entities';
+import { fetchAllPages } from './pages';
 import type { TargetClosenessTier } from './targetCloseness';
 import { withViewerTimezone } from './viewerTimezone';
 
@@ -1243,15 +1244,10 @@ export async function getContactCounts(params: ContactCountsParams = {}): Promis
 export async function getAllContacts(
   params: Omit<GetContactsParams, 'cursor'> = {},
 ): Promise<Contact[]> {
-  const contacts: Contact[] = [];
-  let cursor: string | undefined;
-  for (let guard = 0; guard < 100; guard++) {
+  return fetchAllPages(async (cursor) => {
     const page = await getContacts({ ...params, cursor });
-    contacts.push(...page.contacts);
-    cursor = page.next_cursor || undefined;
-    if (!cursor) break;
-  }
-  return contacts;
+    return { items: page.contacts, next_cursor: page.next_cursor };
+  });
 }
 
 // Each lookup puts its UIDs in the URL, and the proxy refuses a request line

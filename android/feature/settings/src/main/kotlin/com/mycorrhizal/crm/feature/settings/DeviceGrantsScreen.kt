@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,24 @@ import java.time.format.FormatStyle
 @Composable
 fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DeviceGrantsContent(
+        state = state,
+        onBack = onBack,
+        onRefresh = viewModel::load,
+        onRevoke = viewModel::revoke,
+        onRevokeAll = viewModel::revokeAll
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeviceGrantsContent(
+    state: DeviceGrantsUiState,
+    onBack: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onRevoke: (DeviceGrantSummary) -> Unit = {},
+    onRevokeAll: () -> Unit = {}
+) {
     var revokeAllOpen by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -84,7 +103,7 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
     ) { padding ->
         RefreshableContent(
             isRefreshing = state.isLoading && state.devices.isNotEmpty(),
-            onRefresh = viewModel::load,
+            onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -92,8 +111,8 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
                 DeviceGrantsBanners(state)
                 DeviceGrantsList(
                     state = state,
-                    onRetry = viewModel::load,
-                    onRevoke = viewModel::revoke,
+                    onRetry = onRefresh,
+                    onRevoke = onRevoke,
                     onRevokeAll = { revokeAllOpen = true },
                     modifier = Modifier.weight(1f)
                 )
@@ -120,7 +139,7 @@ fun DeviceGrantsScreen(onBack: () -> Unit, viewModel: DeviceGrantsViewModel = hi
                 TextButton(
                     onClick = {
                         revokeAllOpen = false
-                        viewModel.revokeAll()
+                        onRevokeAll()
                     },
                     modifier = Modifier.buttonFocusRing()
                 ) {
@@ -192,10 +211,12 @@ private fun DeviceGrantsList(
             modifier = modifier
         )
     } else {
+        val actionLabels = deviceActionLabels(state.devices)
         LazyColumn(modifier = modifier.fillMaxSize()) {
             items(state.devices, key = { it.id }) { device ->
                 DeviceGrantRow(
                     device = device,
+                    actionLabel = actionLabels.getValue(device.id),
                     revoking = state.revokingId == device.id,
                     enabled = !state.isRevokingAll,
                     onRevoke = { onRevoke(device) }
@@ -219,9 +240,39 @@ private fun DeviceGrantsList(
     }
 }
 
+/**
+ * Each row's Revoke button name, "Revoke <device>, last used <time>", with "(device N)" appended
+ * only when two names would otherwise collide (#4599, as the Sessions screen does).
+ */
+@Composable
+private fun deviceActionLabels(devices: List<DeviceGrantSummary>): Map<Long, String> {
+    val labels = mutableMapOf<Long, String>()
+    val seen = mutableMapOf<String, Int>()
+    devices.forEach { device ->
+        val name = device.label.ifBlank { stringResource(R.string.settings_device_grants_unnamed) }
+        val lastUsed = device.lastUsedAt?.let(::formatDeviceTime)
+            ?: stringResource(R.string.settings_device_grants_never_used)
+        val base = stringResource(R.string.settings_device_grants_revoke_named, name, lastUsed)
+        val occurrence = (seen[base] ?: 0) + 1
+        seen[base] = occurrence
+        labels[device.id] = if (occurrence == 1) {
+            base
+        } else {
+            stringResource(
+                R.string.settings_device_grants_revoke_named_duplicate,
+                name,
+                lastUsed,
+                occurrence
+            )
+        }
+    }
+    return labels
+}
+
 @Composable
 private fun DeviceGrantRow(
     device: DeviceGrantSummary,
+    actionLabel: String,
     revoking: Boolean,
     enabled: Boolean,
     onRevoke: () -> Unit
@@ -260,7 +311,10 @@ private fun DeviceGrantRow(
         TextButton(
             onClick = onRevoke,
             enabled = enabled && !revoking,
-            modifier = Modifier.buttonFocusRing()
+            // While revoking, the visible "Revoking…" text is the name.
+            modifier = Modifier
+                .semantics { if (!revoking) contentDescription = actionLabel }
+                .buttonFocusRing()
         ) {
             Text(
                 text = stringResource(

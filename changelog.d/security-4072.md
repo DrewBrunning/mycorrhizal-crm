@@ -1,1 +1,0 @@
-- **Android single sign-on exchange codes now work only once** ([#4072](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4072)): a code is invalidated on first use and rejected after a password change or credential revocation, so it can no longer mint repeated sessions.

@@ -135,13 +135,15 @@ abstract class CachedOccasionEventDao : SyncStateAccess {
      * List sync in one transaction. [rosters] holds only the events whose roster the server sent;
      * the others keep theirs. [complete] is true when [items] is the whole list (every page), and
      * only then are events the server no longer returns removed (their attendees cascade).
+     * [keep] holds events written after this list was requested, which it must not remove.
      */
     @Transaction
     open suspend fun applyList(
         items: List<CachedOccasionEvent>,
         rosters: Map<String, List<CachedOccasionEventAttendee>>,
         syncedAt: String,
-        complete: Boolean
+        complete: Boolean,
+        keep: Set<String>
     ) {
         items.forEach { item ->
             val roster = rosters[item.id]
@@ -152,8 +154,8 @@ abstract class CachedOccasionEventDao : SyncStateAccess {
             }
         }
         if (complete) {
-            val keep = items.map { it.id }.toSet()
-            getAllIds().filterNot { it in keep }.forEach { deleteById(it) }
+            val listed = items.map { it.id }.toSet()
+            getAllIds().filterNot { it in listed || it in keep }.forEach { deleteById(it) }
         }
     }
 

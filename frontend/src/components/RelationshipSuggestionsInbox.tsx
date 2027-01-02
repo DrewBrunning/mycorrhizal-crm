@@ -20,6 +20,7 @@ import {
   deleteRelationshipEdge,
   type RelationshipEdge,
 } from '../api/relationshipEdges';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { handleFetchError } from '../utils/errorHandler';
 
 // T104: the global relationship-suggestion review surface. The per-contact
@@ -78,6 +79,8 @@ export default function RelationshipSuggestionsInbox({
       cancelled = true;
     };
   }, [loadKey, reloadTick, t]);
+
+  const refocus = useRefocusAfterFailure(busyId);
 
   const reload = () => setReloadTick((n) => n + 1);
 
@@ -176,7 +179,10 @@ export default function RelationshipSuggestionsInbox({
                     size="small"
                     color="success"
                     disabled={busy}
-                    onClick={() => void handleAccept(edge.id)}
+                    onClick={(e) => {
+                      refocus(e.currentTarget);
+                      void handleAccept(edge.id);
+                    }}
                     aria-label={t('relationships.acceptNamed', {
                       name: `${nameFor(edge.source_id)} · ${label} · ${nameFor(edge.target_id)}`,
                     })}
@@ -187,7 +193,10 @@ export default function RelationshipSuggestionsInbox({
                     size="small"
                     color="error"
                     disabled={busy}
-                    onClick={() => void handleReject(edge.id)}
+                    onClick={(e) => {
+                      refocus(e.currentTarget);
+                      void handleReject(edge.id);
+                    }}
                     aria-label={t('relationships.rejectNamed', {
                       name: `${nameFor(edge.source_id)} · ${label} · ${nameFor(edge.target_id)}`,
                     })}

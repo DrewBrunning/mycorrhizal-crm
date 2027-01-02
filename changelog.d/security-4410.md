@@ -1,1 +1,0 @@
-- **Merge notes no longer quote protected imported properties** ([#4410](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4410)): values belonging to private or secret custom fields are left out. Older notes are unchanged, so check them.

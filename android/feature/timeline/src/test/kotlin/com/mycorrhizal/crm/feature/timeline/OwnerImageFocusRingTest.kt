@@ -6,8 +6,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.testing.assertFocusRingOnAllSides
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
@@ -69,5 +72,32 @@ class OwnerImageFocusRingTest {
 
     private companion object {
         const val THEME = "mycorrhizal"
+    }
+
+    // Issue #4601: the delete button was hard-sized to 28dp.
+    @Test
+    fun `the thumbnail delete button is a 48dp target`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                OwnerImageSection(
+                    images = listOf(1),
+                    imageId = { it },
+                    thumbnailUrl = { null },
+                    fileUrl = { null },
+                    sensitivity = { null },
+                    labels = OwnerImageLabels("Add", "None", "Photo", "Delete", "Pending"),
+                    pendingCount = 0,
+                    loading = false,
+                    busy = false,
+                    onAdd = {},
+                    onDelete = {},
+                    onSetSensitivity = { _, _ -> },
+                    sensitivityFailedImageId = null
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Delete")
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
     }
 }

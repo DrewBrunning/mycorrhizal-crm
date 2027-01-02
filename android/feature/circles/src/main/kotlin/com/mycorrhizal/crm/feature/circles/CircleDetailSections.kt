@@ -42,9 +42,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.Circle
@@ -102,7 +104,7 @@ private fun timelineTypeRes(type: String): Int? = when (type) {
 /** The circle's colour (dot + name) and description; nothing when neither is set. */
 @Composable
 internal fun CircleHeader(circle: Circle?, modifier: Modifier = Modifier) {
-    val color = circle?.color?.let(::circleColorOrNull)
+    val color = circle?.color?.let { circleSwatchColor(it, MaterialTheme.colorScheme) }
     val description = circle?.description.orEmpty()
     if (color == null && description.isBlank()) return
     Column(
@@ -164,6 +166,7 @@ internal fun LazyListScope.circleTimelineSection(
                     text = error.localizedMessage(),
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.weight(1f)
+                        .semantics { liveRegion = LiveRegionMode.Assertive }
                 )
                 TextButton(
                     onClick = onRetry,
@@ -353,7 +356,7 @@ private fun FlowColorPicker(selected: String, onSelect: (String) -> Unit) {
         CircleColors.ALL.forEach { token ->
             ColorOption(
                 label = circleColorLabelRes(token)?.let { stringResource(it) } ?: token,
-                color = circleColorOrNull(token),
+                color = circleSwatchColor(token, MaterialTheme.colorScheme),
                 selected = selected == token,
                 onClick = { onSelect(token) }
             )

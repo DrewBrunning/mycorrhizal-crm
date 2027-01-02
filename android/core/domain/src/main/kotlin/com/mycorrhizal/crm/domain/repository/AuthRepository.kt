@@ -38,7 +38,9 @@ data class SessionState(
      * tokens (403 `auth_interactive_session_required`), so surfaces that manage them hide
      * themselves (issue #3896; mirrors the DAV password policy row, #3895).
      */
-    val isApiToken: Boolean = false
+    val isApiToken: Boolean = false,
+    /** The account's `time_format` token (`auto`, `12h`, `24h`); null is `auto` (issue #4442). */
+    val timeFormat: String? = null
 ) {
     companion object {
         /** Prefix of an API token accepted by POST /auth/login; see LoginViewModel's validation. */
@@ -183,6 +185,9 @@ interface AuthRepository {
 
     /** PATCH the server date-format pref and update the in-session profile so `observeSession()` re-emits. */
     suspend fun updateDateFormat(dateFormat: String): Result<Unit>
+
+    /** PATCH the server time-format pref; like [updateDateFormat]. */
+    suspend fun updateTimeFormat(timeFormat: String): Result<Unit>
 
     /**
      * PATCH /users/me/self-contact (T90, issue #831 Android parity) — sets or

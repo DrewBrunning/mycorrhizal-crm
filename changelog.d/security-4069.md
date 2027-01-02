@@ -1,1 +1,0 @@
-- **Passkey-only accounts now prove sensitive actions with a passkey or recovery code** ([#4069](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4069)): deleting an account, enrolling a device and approving a device sign-in no longer accept the password alone, and the web forms offer a passkey.

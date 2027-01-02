@@ -916,6 +916,31 @@ describe('getContacts cursor pagination (T17)', () => {
     const secondUrl = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[1][0] as string;
     expect(secondUrl).toContain('cursor=CURSOR-2');
   });
+
+  // Issue #4610: a part of the list must never be returned as all of it.
+  test('getAllContacts reads past 100 pages', async () => {
+    let page = 0;
+    const fetchMock = vi.fn(async () => {
+      page += 1;
+      const next_cursor = page < 101 ? `C${page}` : '';
+      return {
+        ok: true,
+        json: async () => ({ contacts: [summary(page, 'Alice')], next_cursor, limit: 100 }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getAllContacts()).resolves.toHaveLength(101);
+  });
+
+  test('getAllContacts rejects a repeated cursor', async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ contacts: [summary(1, 'Alice')], next_cursor: 'SAME', limit: 100 }),
+    });
+
+    await expect(getAllContacts()).rejects.toThrow('repeated page cursor');
+  });
 });
 
 // --- Issue #173 favorites ----------------------------------------------------

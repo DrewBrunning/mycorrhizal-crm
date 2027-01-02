@@ -600,6 +600,24 @@ class DefaultSessionManagerTest {
         assertEquals("en", state.language)
     }
 
+    // Issue #4442.
+    @Test
+    fun `a time-format-only setProfileIfCurrent keeps the rest, and any other update keeps it`() =
+        runTest {
+            val manager = adminManager()
+            manager.setProfileIfCurrent(
+                ProfileUpdate(timeFormat = "12h"),
+                manager.sessionGeneration()
+            )
+            manager.setProfileIfCurrent(ProfileUpdate(language = "de"), manager.sessionGeneration())
+
+            val state = manager.observeSession().first()
+            assertEquals("12h", state.timeFormat)
+            assertEquals("de", state.language)
+            assertEquals("DMY", state.dateFormat)
+            assertTrue(state.isAdmin)
+        }
+
     @Test
     fun `an enabled-fields-only setProfileIfCurrent keeps isAdmin`() = runTest {
         val manager = adminManager()

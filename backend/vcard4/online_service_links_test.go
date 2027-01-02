@@ -539,3 +539,53 @@ func TestExport_BlockedSchemeWithUnrepresentableUsernameNeverLeaksURIV4(t *testi
 		})
 	}
 }
+
+// A uri/user made only of whitespace or control characters carries no address.
+// A lone "\r" used to be written raw and read back as an empty IMPP value.
+func TestExport_BlankOnlineServiceRowOmittedWithDiagnostic(t *testing.T) {
+	for _, blank := range []string{"\r", "\r\r", "\n", "\r\n", " ", "\t", "\x00", "\x01", "\u00a0", "\u2028"} {
+		for name, row := range map[string]contactmodel.OnlineService{
+			"user": {ID: "svc1", User: blank},
+			"uri":  {ID: "svc1", URI: blank},
+			"both": {ID: "svc1", URI: blank, User: blank},
+		} {
+			rec := &contactmodel.Record{}
+			rec.Card.ImppAddresses = []contactmodel.OnlineService{row}
+			rec.Card.SocialProfiles = []contactmodel.OnlineService{row}
+			out, diags := exportV4(t, rec)
+			card := decodeV4Card(t, out)
+			if n := len(card[PropImpp]) + len(card[PropSocialprofile]); n != 0 {
+				t.Errorf("%s=%q: emitted %d online service properties\n%q", name, blank, n, out)
+			}
+			if got := linkUnresolvedDiags(diags); len(got) != 2 {
+				t.Errorf("%s=%q: want one diagnostic per row, got %+v", name, blank, got)
+			}
+		}
+	}
+}
+
+// A blank half must not be emitted alongside a real one.
+func TestExport_BlankOnlineServiceHalfIgnored(t *testing.T) {
+	for name, row := range map[string]contactmodel.OnlineService{
+		"blank uri":  {ID: "svc1", URI: "\x01", User: "alice"},
+		"blank user": {ID: "svc1", URI: "https://example.com/alice", User: "\x01"},
+	} {
+		rec := &contactmodel.Record{}
+		rec.Card.ImppAddresses = []contactmodel.OnlineService{row}
+		out, _ := exportV4(t, rec)
+		fields := decodeV4Card(t, out)[PropImpp]
+		if len(fields) != 1 {
+			t.Fatalf("%s: want one IMPP, got %d\n%q", name, len(fields), out)
+		}
+		if u := paramValue(fields[0], ParamUsername); u != "" {
+			t.Errorf("%s: unexpected USERNAME %q\n%q", name, u, out)
+		}
+		want := "alice"
+		if name == "blank user" {
+			want = "https://example.com/alice"
+		}
+		if fields[0].Value != want {
+			t.Errorf("%s: value = %q, want %q", name, fields[0].Value, want)
+		}
+	}
+}

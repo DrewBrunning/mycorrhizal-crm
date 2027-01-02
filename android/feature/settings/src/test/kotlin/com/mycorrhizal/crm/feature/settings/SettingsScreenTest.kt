@@ -37,6 +37,8 @@ import com.mikepenz.aboutlibraries.entity.License
 import com.mycorrhizal.crm.data.auth.DeviceGrantManager
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
 import com.mycorrhizal.crm.domain.about.AppBuildInfo
+import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
+import com.mycorrhizal.crm.domain.compat.ServerCapability
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
@@ -49,11 +51,14 @@ import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
+import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.LocalServerCapabilities
+import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -81,6 +86,11 @@ class SettingsScreenTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private val embedded = ServerCapabilitiesInfo(
+        deployment = ServerCapabilitiesInfo.DEPLOYMENT_EMBEDDED,
+        capabilities = setOf(ServerCapability.CONTACTS)
+    )
 
     private val release = AppBuildInfo("1.3.0", 1042, "release", "obtainium", "com.mycorrhizal.crm")
 
@@ -281,6 +291,44 @@ class SettingsScreenTest {
         }
     }
 
+    // --- Issue #4448: Assistant activity is a Privacy & security row, as on web (ADR 0050) ---
+
+    @Test
+    fun `account has no assistant activity row`() {
+        show { AccountSettingsContent(state = SettingsUiState()) }
+
+        composeTestRule.onNodeWithText("API Tokens").assertExists()
+        composeTestRule.onNodeWithText("Assistant Activity").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the assistant activity row of the privacy screen opens the history`() {
+        var opened = 0
+        setScreen(darkTheme = false) {
+            PrivacySettingsScreen(
+                onBack = {},
+                onAssistantActivity = { opened++ },
+                viewModel = it
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Assistant Activity").performScrollTo().performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `privacy has no assistant activity row on the on-device server`() {
+        show {
+            CompositionLocalProvider(LocalServerCapabilities provides embedded) {
+                PrivacySettingsContent(state = SettingsUiState())
+            }
+        }
+
+        composeTestRule.onNodeWithText("Assistant Activity").assertDoesNotExist()
+    }
+
     // --- Change password -----------------------------------------------------------------------
 
     // Issue #1760: the disabled "Update password" button says what enables it.
@@ -388,6 +436,74 @@ class SettingsScreenTest {
             "Use system default"
         )
             .forEach { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    // --- #4442: the time format, beside the date format ---
+
+    private fun showTimeFormat(token: String?, onChange: (String) -> Unit = {}) = show {
+        AppearanceSettingsContent(
+            state = SettingsUiState(session = SessionState(timeFormat = token)),
+            onTimeFormatChange = onChange
+        )
+    }
+
+    @Test
+    fun `appearance shows the account's time format`() {
+        showTimeFormat("24h")
+        composeTestRule.onNodeWithText("Time format").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("24-hour (15:30)").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a time format that is not loaded, or not known, shows as automatic`() {
+        var token by mutableStateOf<String?>(null)
+        show {
+            AppearanceSettingsContent(
+                state = SettingsUiState(session = SessionState(timeFormat = token))
+            )
+        }
+        composeTestRule.onNodeWithText("Automatic", substring = true).assertExists()
+        token = "36h"
+        composeTestRule.onNodeWithText("Automatic", substring = true).assertExists()
+    }
+
+    @Test
+    fun `the time format offers the three choices and reports the token`() {
+        val chosen = mutableListOf<String>()
+        showTimeFormat("12h", chosen::add)
+
+        listOf("24-hour (15:30)" to "24h", "Automatic" to "auto").forEach { (label, token) ->
+            composeTestRule.onNodeWithText("12-hour (3:30 PM)").performScrollTo().performClick()
+            composeTestRule.onNodeWithText(label, substring = true).performClick()
+            assertEquals(token, chosen.last())
+        }
+    }
+
+    private fun showAppearance(serverVersion: AppVersion?) {
+        val viewModel = mockk<SettingsViewModel>(relaxed = true) {
+            every { uiState } returns MutableStateFlow(
+                SettingsUiState(session = SessionState(dateFormat = "eu", timeFormat = "24h"))
+            )
+            every { events } returns MutableStateFlow(null)
+        }
+        show {
+            CompositionLocalProvider(LocalServerVersion provides serverVersion) {
+                AppearanceSettingsScreen(onBack = {}, viewModel = viewModel)
+            }
+        }
+    }
+
+    @Test
+    fun `a server before 1_5_0 has no time format, so the choice is hidden`() {
+        showAppearance(AppVersion(1, 4, 99))
+        composeTestRule.onNodeWithText("Date format").assertExists()
+        composeTestRule.onNodeWithText("Time format").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a server from 1_5_0 on, or an unknown one, has the choice`() {
+        showAppearance(AppVersion(1, 5, 0))
+        composeTestRule.onNodeWithText("Time format").assertExists()
     }
 
     @Test
@@ -1244,6 +1360,50 @@ class SettingsScreenTest {
         }
         composeTestRule.onNodeWithText("Third-Party Licences").performScrollTo().performClick()
         assertTrue(opened)
+    }
+
+    // --- Issue #4448: admins get the way to System status that ADR 0050 and web have ---
+
+    private fun showAbout(
+        isAdmin: Boolean,
+        capabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown,
+        onSystemStatus: () -> Unit = {}
+    ) = show {
+        CompositionLocalProvider(LocalServerCapabilities provides capabilities) {
+            AboutSettingsContent(
+                state = SettingsUiState(
+                    session = SessionState(isAdmin = isAdmin),
+                    buildInfo = release
+                ),
+                onSystemStatus = onSystemStatus
+            )
+        }
+    }
+
+    @Test
+    fun `About opens System status for an admin`() {
+        var opened = 0
+        showAbout(isAdmin = true, onSystemStatus = { opened++ })
+
+        composeTestRule.onNodeWithText("System Status").performScrollTo().performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `About has no System status for someone who is not an admin`() {
+        showAbout(isAdmin = false)
+
+        composeTestRule.onNodeWithText("Glossary").assertExists()
+        composeTestRule.onNodeWithText("System Status").assertDoesNotExist()
+    }
+
+    @Test
+    fun `About has no System status where the server has none`() {
+        showAbout(isAdmin = true, capabilities = embedded)
+
+        composeTestRule.onNodeWithText("Glossary").assertExists()
+        composeTestRule.onNodeWithText("System Status").assertDoesNotExist()
     }
 
     @Test

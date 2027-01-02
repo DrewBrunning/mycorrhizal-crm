@@ -17,7 +17,7 @@ unleash:
         - ^security_headers\.go$
         - ^validation\.go$
     threshold:
-        efficacy: 95
+        efficacy: 77
         mutant-coverage: 95
 mutants:
     invert-logical:

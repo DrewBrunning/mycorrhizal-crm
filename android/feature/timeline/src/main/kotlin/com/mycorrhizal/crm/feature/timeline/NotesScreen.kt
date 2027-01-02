@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -18,7 +17,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -49,6 +47,7 @@ import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
@@ -139,9 +138,8 @@ fun NotesScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -378,13 +376,6 @@ fun NoteListItem(
 ) {
     val dateFormat = LocalDateFormat.current
     androidx.compose.material3.ListItem(
-        headlineContent = {
-            MarkdownText(
-                source = note.content.orEmpty(),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
         supportingContent = {
             Column {
                 note.date?.let {
@@ -403,10 +394,9 @@ fun NoteListItem(
             }
         },
         trailingContent = {
-            IconButton(
+            AccessibleIconButton(
                 onClick = onDelete,
-                enabled = !isDeleting,
-                modifier = Modifier.focusRing(shape = CircleShape)
+                enabled = !isDeleting
             ) {
                 // #205: the row-action label carries the note's content so
                 // TalkBack doesn't read a bare "Delete" on every row.
@@ -423,5 +413,11 @@ fun NoteListItem(
             .fillMaxWidth()
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) {
+        MarkdownText(
+            source = note.content.orEmpty(),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }

@@ -1,1 +1,0 @@
-- **Web circle and tag migration reports failures accurately** ([#4118](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4118)): failed and already-tagged contacts are counted separately, and legacy circles with more than 100 contacts migrate in full.

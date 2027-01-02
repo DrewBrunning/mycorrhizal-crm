@@ -122,6 +122,9 @@ func SyncWeddingFromLifeEvent(db *gorm.DB, userID uint, vcardUID string, lifeEve
 	if err := models.SuppressPreferenceAndFieldProjectionEcho(db, &contact, rec); err != nil {
 		return err
 	}
+	if err := models.SuppressTagProjectionEcho(db, &contact, rec); err != nil {
+		return err
+	}
 	models.ApplyRecordToContact(&contact, rec, "")
 	return db.Save(&contact).Error
 }

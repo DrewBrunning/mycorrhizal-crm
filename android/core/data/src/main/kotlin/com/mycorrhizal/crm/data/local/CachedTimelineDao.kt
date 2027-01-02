@@ -58,11 +58,18 @@ abstract class CachedGiftDao : SyncStateAccess {
     )
     abstract suspend fun approxBytes(): Long
 
-    /** Full-resync replacement for one contact's gift list in one transaction (ADR 0048). */
+    /**
+     * Full-resync replacement for one contact's gift list in one transaction (ADR 0048). [keep]
+     * holds gifts written after the list was requested, which stay as they are.
+     */
     @Transaction
-    open suspend fun replaceForContact(entityId: String, items: List<CachedGift>) {
-        deleteForContact(entityId)
-        upsertAll(items)
+    open suspend fun replaceForContact(
+        entityId: String,
+        items: List<CachedGift>,
+        keep: Set<String>
+    ) {
+        getForContact(entityId).filterNot { it.id in keep }.forEach { deleteById(it.id) }
+        upsertAll(items.filterNot { it.id in keep })
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

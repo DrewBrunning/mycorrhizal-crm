@@ -80,6 +80,13 @@ func MatchLinkFieldType(service string, types []LinkFieldType) *LinkFieldType {
 // blocklist. A non-blank URI that is not a URL and not a scheme-less URL does
 // not fall back to User, so web/backend/Android agree it is not tappable.
 func ResolveOnlineServiceURL(os contactmodel.OnlineService, types []LinkFieldType) (string, bool) {
+	// Whitespace/control-only input is no address or handle: never template it.
+	if onlineurl.IsBlank(os.URI) {
+		os.URI = ""
+	}
+	if onlineurl.IsBlank(os.User) {
+		os.User = ""
+	}
 	if onlineurl.IsAbsoluteSafeURI(os.URI) {
 		return os.URI, true
 	}
@@ -154,7 +161,7 @@ func applyLinkTypesToOnlineServices(rows []contactmodel.OnlineService, types []L
 		if os.URI == "" && os.User == "" {
 			continue
 		}
-		if strings.TrimSpace(os.URI) != "" {
+		if !onlineurl.IsBlank(os.URI) {
 			if onlineurl.IsAbsoluteSafeURI(os.URI) {
 				continue
 			}
@@ -210,13 +217,23 @@ func LoadLinkFieldTypesForExport(db *gorm.DB, userID uint) []LinkFieldType {
 	if db == nil {
 		return append([]LinkFieldType(nil), LinkFieldTypeDefaults...)
 	}
-	var all []LinkFieldType
-	if err := db.Unscoped().Where("user_id = ?", userID).Order("position ASC, name ASC").Find(&all).Error; err != nil {
+	types, err := loadLinkFieldTypes(db, userID)
+	if err != nil {
 		logger.Warn().Err(err).Uint("user_id", userID).Msg("LoadLinkFieldTypesForExport: failed to load link field types")
 		return nil
 	}
+	return types
+}
+
+// loadLinkFieldTypes is LoadLinkFieldTypesForExport for a caller that must not
+// carry on after a failed read.
+func loadLinkFieldTypes(db *gorm.DB, userID uint) ([]LinkFieldType, error) {
+	var all []LinkFieldType
+	if err := db.Unscoped().Where("user_id = ?", userID).Order("position ASC, name ASC").Find(&all).Error; err != nil {
+		return nil, err
+	}
 	if len(all) == 0 {
-		return append([]LinkFieldType(nil), LinkFieldTypeDefaults...)
+		return append([]LinkFieldType(nil), LinkFieldTypeDefaults...), nil
 	}
 	live := make([]LinkFieldType, 0, len(all))
 	for _, t := range all {
@@ -224,5 +241,5 @@ func LoadLinkFieldTypesForExport(db *gorm.DB, userID uint) []LinkFieldType {
 			live = append(live, t)
 		}
 	}
-	return live
+	return live, nil
 }

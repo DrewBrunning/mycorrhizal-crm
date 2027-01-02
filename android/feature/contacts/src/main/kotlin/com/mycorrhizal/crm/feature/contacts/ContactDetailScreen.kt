@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -82,12 +83,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -192,7 +193,6 @@ import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
-import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.HealthScoreBadge
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
@@ -620,9 +620,8 @@ fun ContactDetailScreen(
             // with a small avatar + name once collapsed.
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -668,9 +667,8 @@ fun ContactDetailScreen(
                 },
                 actions = {
                     state.contact?.let { contact ->
-                        IconButton(
-                            onClick = { onEdit(contact.id) },
-                            modifier = Modifier.focusRing(shape = CircleShape)
+                        AccessibleIconButton(
+                            onClick = { onEdit(contact.id) }
                         ) {
                             Icon(
                                 Icons.Outlined.Edit,
@@ -686,9 +684,8 @@ fun ContactDetailScreen(
                         // "Export" item, so the sharing group stays compact.
                         var exportExpanded by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(
-                                onClick = { menuExpanded = true },
-                                modifier = Modifier.focusRing(shape = CircleShape)
+                            AccessibleIconButton(
+                                onClick = { menuExpanded = true }
                             ) {
                                 Icon(
                                     Icons.Outlined.MoreVert,
@@ -2208,12 +2205,6 @@ fun ContactDetailContent(
         if (deviceLookupKey != null) {
             item {
                 androidx.compose.material3.ListItem(
-                    headlineContent = {
-                        Text(
-                            stringResource(R.string.contact_open_in_contacts),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    },
                     trailingContent = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
@@ -2224,7 +2215,12 @@ fun ContactDetailContent(
                         .fillMaxWidth()
                         .focusRing(placement = FocusRingPlacement.Inside)
                         .clickable { onOpenInContacts(deviceLookupKey) }
-                )
+                ) {
+                    Text(
+                        stringResource(R.string.contact_open_in_contacts),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
             }
         }
         // Issue #1763: drill-down rows are grouped by what they are for, each
@@ -2608,16 +2604,6 @@ private fun DrillDownRow(
     tag: String? = null
 ) {
     androidx.compose.material3.ListItem(
-        headlineContent = {
-            Text(
-                text = if (count != null) {
-                    stringResource(R.string.contact_drilldown_count, label, count)
-                } else {
-                    label
-                },
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
         leadingContent = {
             Icon(
                 imageVector = icon,
@@ -2636,7 +2622,16 @@ private fun DrillDownRow(
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) {
+        Text(
+            text = if (count != null) {
+                stringResource(R.string.contact_drilldown_count, label, count)
+            } else {
+                label
+            },
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
 }
 
 @Composable
@@ -2852,7 +2847,7 @@ private fun CustomFieldValueEditor(
     } else {
         CustomFieldScalarEditor(
             definition = definition,
-            value = value as? String ?: "",
+            value = value.toString(),
             onChange = onChange
         )
     }
@@ -2871,12 +2866,16 @@ private fun CustomFieldScalarEditor(
     when (definition.type) {
         "boolean" -> {
             val checked = value == "true"
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = { onChange(it) },
-                    modifier = Modifier.focusRing(FocusRingControl.SWITCH)
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .focusRing(placement = FocusRingPlacement.Row)
+                    .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Switch(checked = checked, onCheckedChange = null, modifier = Modifier.focusRing())
                 Text(stringResource(R.string.contact_custom_field_value_label))
             }
         }
@@ -3041,9 +3040,8 @@ private fun EmailRow(email: Email) {
             }
         }
         if (address.isNotBlank()) {
-            IconButton(
-                onClick = { context.startActivity(FieldActions.emailIntent(address)) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { context.startActivity(FieldActions.emailIntent(address)) }
             ) {
                 Icon(
                     Icons.Outlined.Email,
@@ -3051,9 +3049,8 @@ private fun EmailRow(email: Email) {
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            IconButton(
-                onClick = { FieldActions.copyText(context, "email", address) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { FieldActions.copyText(context, "email", address) }
             ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
@@ -3082,9 +3079,8 @@ private fun PhoneRow(phone: Phone) {
             modifier = Modifier.weight(1f)
         )
         if (number.isNotBlank()) {
-            IconButton(
-                onClick = { context.startActivity(FieldActions.dialIntent(number)) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { context.startActivity(FieldActions.dialIntent(number)) }
             ) {
                 Icon(
                     Icons.Outlined.Call,
@@ -3099,9 +3095,8 @@ private fun PhoneRow(phone: Phone) {
             // CRM-created contacts carry the type in `label`, so checking only
             // `features` (as this did) hid the SMS button for those.
             if (phone.isMobile()) {
-                IconButton(
-                    onClick = { context.startActivity(FieldActions.smsIntent(number)) },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = { context.startActivity(FieldActions.smsIntent(number)) }
                 ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.Message,
@@ -3110,9 +3105,8 @@ private fun PhoneRow(phone: Phone) {
                     )
                 }
             }
-            IconButton(
-                onClick = { FieldActions.copyText(context, "phone", number) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { FieldActions.copyText(context, "phone", number) }
             ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
@@ -3148,9 +3142,8 @@ private fun AddressRow(address: Address, projectedEntityName: String?) {
             if (projected) ProjectedFromChip(entityName = projectedEntityName)
         }
         if (text.isNotBlank()) {
-            IconButton(
-                onClick = { context.startActivity(FieldActions.mapIntent(text)) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { context.startActivity(FieldActions.mapIntent(text)) }
             ) {
                 Icon(
                     Icons.Outlined.Map,
@@ -3158,9 +3151,8 @@ private fun AddressRow(address: Address, projectedEntityName: String?) {
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            IconButton(
-                onClick = { FieldActions.copyText(context, "address", text) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { FieldActions.copyText(context, "address", text) }
             ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
@@ -3201,7 +3193,22 @@ private fun OnlineServiceRow(service: OnlineService, linkFieldTypes: List<LinkFi
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Column(modifier = Modifier.weight(1f)) {
+            // Name and handle are one target, so it reaches 48dp without splitting them (#4601).
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (openLink != null) {
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .focusRing()
+                                .clickable(role = Role.Button, onClick = openLink)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                verticalArrangement = Arrangement.Center
+            ) {
                 if (serviceName.isNotBlank()) {
                     Text(
                         text = serviceName,
@@ -3219,19 +3226,13 @@ private fun OnlineServiceRow(service: OnlineService, linkFieldTypes: List<LinkFi
                             Color.Unspecified
                         },
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = if (openLink != null) {
-                            Modifier.focusRing().clickable(role = Role.Button, onClick = openLink)
-                        } else {
-                            Modifier
-                        }
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }
             if (openLink != null) {
-                IconButton(
-                    onClick = openLink,
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = openLink
                 ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.OpenInNew,
@@ -3241,9 +3242,8 @@ private fun OnlineServiceRow(service: OnlineService, linkFieldTypes: List<LinkFi
                 }
             }
             if (handle.isNotBlank()) {
-                IconButton(
-                    onClick = { FieldActions.copyText(context, "url", handle) },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = { FieldActions.copyText(context, "url", handle) }
                 ) {
                     Icon(
                         Icons.Outlined.ContentCopy,
@@ -3280,9 +3280,8 @@ private fun LinkRow(uri: String, label: String, linkType: MobileLinkType?) {
                 modifier = Modifier.weight(1f)
             )
             if (uri.isNotBlank()) {
-                IconButton(
-                    onClick = { context.startActivity(FieldActions.browserIntent(uri)) },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = { context.startActivity(FieldActions.browserIntent(uri)) }
                 ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.OpenInNew,
@@ -3290,9 +3289,8 @@ private fun LinkRow(uri: String, label: String, linkType: MobileLinkType?) {
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
-                IconButton(
-                    onClick = { FieldActions.copyText(context, "url", uri) },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = { FieldActions.copyText(context, "url", uri) }
                 ) {
                     Icon(
                         Icons.Outlined.ContentCopy,
@@ -3375,11 +3373,11 @@ private fun MobileLinkActions(linkType: MobileLinkType, handle: String) {
                                 MobileActionKind.APP_OPEN -> Icons.AutoMirrored.Outlined.OpenInNew
                                 MobileActionKind.APP_CALL -> Icons.Outlined.Call
                             },
-                            contentDescription = stringResource(action.label),
+                            contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                     },
-                    modifier = Modifier.height(32.dp).focusRing()
+                    modifier = Modifier.heightIn(min = 48.dp).focusRing()
                 )
             }
         }
@@ -3619,9 +3617,8 @@ private fun ImmichLinkRow(
             )
         }
         if (safeUrl != null) {
-            IconButton(
-                onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) }
             ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.OpenInNew,
@@ -3645,7 +3642,7 @@ private fun ImmichLinkRow(
                 )
             }
         }
-        IconButton(onClick = onUnlink, modifier = Modifier.focusRing(shape = CircleShape)) {
+        AccessibleIconButton(onClick = onUnlink) {
             Icon(
                 Icons.Outlined.Delete,
                 // #205: the row action names the linked person so TalkBack
@@ -3691,9 +3688,8 @@ private fun GenericExternalLinkRow(identity: ExternalIdentity, onDelete: () -> U
             )
         }
         if (safeUrl != null) {
-            IconButton(
-                onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) }
             ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.OpenInNew,
@@ -3702,7 +3698,7 @@ private fun GenericExternalLinkRow(identity: ExternalIdentity, onDelete: () -> U
                 )
             }
         }
-        IconButton(onClick = onDelete, modifier = Modifier.focusRing(shape = CircleShape)) {
+        AccessibleIconButton(onClick = onDelete) {
             Icon(
                 Icons.Outlined.Delete,
                 // #205: the row action names the linked system so TalkBack

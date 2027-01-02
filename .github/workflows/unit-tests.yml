@@ -369,6 +369,20 @@ jobs:
         working-directory: backend
         run: go test ./internal/compatci/
 
+      # Issues #4589, #4608: a patch release is cut from release/vX.Y.Z, so its records
+      # (CHANGELOG section, removed fragments, schema fixture, ASVS and
+      # adversarial-delta rows) reach main only if someone brings them back.
+      # main only: a release branch lacks the records of later releases by
+      # design. Upstream only: a fork may not carry the tags. Needs the full
+      # checkout above. Restore procedure: docs/development/release-gates.md.
+      - name: Verify tagged releases are recorded on main
+        if: >-
+          github.repository == 'DrewBrunning/mycorrhizal-crm' &&
+          ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+          ((github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'))
+        working-directory: backend
+        run: go run ./cmd/releaserecordscheck
+
       # coverage.md's Override path asks for a reason on every
       # coverage-exclusion marker; pragmacheck makes that mechanical over
       # `# pragma: no cover` (backend) and `/* v8 ignore ... */` (frontend).

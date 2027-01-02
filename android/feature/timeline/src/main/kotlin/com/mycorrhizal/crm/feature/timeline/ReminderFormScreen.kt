@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -201,12 +202,6 @@ fun ReminderFormContent(
                     onValueChange = onReoccurFromCompletionChange,
                     role = Role.Switch
                 ),
-                headlineContent = {
-                    Text(
-                        stringResource(R.string.reminder_reoccur_from_completion),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                },
                 supportingContent = {
                     Text(
                         stringResource(R.string.reminder_reoccur_from_completion_hint),
@@ -220,7 +215,12 @@ fun ReminderFormContent(
                         modifier = Modifier.focusRing(shape = CircleShape)
                     )
                 }
-            )
+            ) {
+                Text(
+                    stringResource(R.string.reminder_reoccur_from_completion),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
         }
         ListItem(
             modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside).toggleable(
@@ -228,12 +228,6 @@ fun ReminderFormContent(
                 onValueChange = onByMailChange,
                 role = Role.Switch
             ),
-            headlineContent = {
-                Text(
-                    stringResource(R.string.reminder_email),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            },
             trailingContent = {
                 Switch(
                     checked = state.byMail,
@@ -241,7 +235,12 @@ fun ReminderFormContent(
                     modifier = Modifier.focusRing(shape = CircleShape)
                 )
             }
-        )
+        ) {
+            Text(
+                stringResource(R.string.reminder_email),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
     }
 }
 

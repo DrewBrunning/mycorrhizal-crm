@@ -45,6 +45,10 @@ tasks.withType<Test>().configureEach {
     inputs.files(fileTree("../../feature") { include("*/src/main/**/*.kt") })
         .withPropertyName("featureSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // TimePatternGuardTest also reads the app's and the shared modules' sources.
+    inputs.files(fileTree("../..") { include("app/src/main/**/*.kt", "core/*/src/main/**/*.kt") })
+        .withPropertyName("appAndCoreSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // ServerContactFieldLabelsTest reads the server's field tables.
     inputs.files(
         "../../backend/services/contact_merge_service.go",

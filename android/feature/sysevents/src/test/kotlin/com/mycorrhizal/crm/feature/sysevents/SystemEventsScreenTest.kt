@@ -2,6 +2,10 @@ package com.mycorrhizal.crm.feature.sysevents
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,13 +26,19 @@ import com.mycorrhizal.crm.model.network.SubsystemHealth
 import com.mycorrhizal.crm.model.network.SubsystemHealthResponse
 import com.mycorrhizal.crm.model.network.SystemEvent
 import com.mycorrhizal.crm.model.network.SystemEventsResponse
+import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.ui.LocalDateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -419,5 +429,95 @@ class SystemEventsScreenTest {
             }
         }
         composeTestRule.onNodeWithTag("sysevents-error-aggregation").assertDoesNotExist()
+    }
+
+    // --- Issue #4442: times follow the account's time format, not the locale ---
+
+    private val originalLocale = Locale.getDefault()
+    private val originalZone = TimeZone.getDefault()
+
+    @After
+    fun restoreLocaleAndZone() {
+        Locale.setDefault(originalLocale)
+        TimeZone.setDefault(originalZone)
+    }
+
+    /** Under a locale with the other clock, so a time that follows the locale is wrong. */
+    private fun showTimes(is24Hour: Boolean, content: @Composable () -> Unit) {
+        Locale.setDefault(if (is24Hour) Locale.US else Locale.GERMANY)
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalDateFormat provides DateFormat.ISO,
+                LocalIs24Hour provides is24Hour
+            ) {
+                MycorrhizalTheme { content() }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    /** With seconds, as before: events of one incident follow each other quickly. */
+    private fun assertEventTimes(is24Hour: Boolean, expected: String) {
+        val instant = "2026-08-14T19:05:09Z"
+        val timed = event(1, "sync_failed").copy(occurredAt = instant)
+        stubPanels()
+        stubList(SystemEventsResponse(systemEvents = listOf(timed)))
+        val viewModel = SystemEventsViewModel(repository)
+        showTimes(is24Hour) {
+            Column {
+                SubsystemHealthSection(
+                    health = listOf(
+                        SubsystemHealth(
+                            subsystem = "contact_sync",
+                            status = "failing",
+                            consecutiveFailures = 9,
+                            incidentFirstFailureAt = instant
+                        ),
+                        SubsystemHealth(
+                            subsystem = "backup",
+                            status = "healthy",
+                            lastSuccessAt = instant
+                        )
+                    ),
+                    onSelectSubsystem = {},
+                    onRefresh = {}
+                )
+                BackgroundJobsSection(
+                    jobs = listOf(
+                        JobRunHealth(
+                            jobName = "calendar_sync",
+                            status = "healthy",
+                            lastRunAt = instant
+                        )
+                    ),
+                    onRefresh = {}
+                )
+                SystemEventsScreen(onBack = {}, viewModel = viewModel)
+            }
+        }
+
+        composeTestRule.onNodeWithText("Incident since $expected").assertExists()
+        composeTestRule.onNodeWithText("Last success: $expected").assertExists()
+        composeTestRule.onNodeWithText("Last run: $expected").assertExists()
+        composeTestRule.onAllNodesWithText(expected).assertCountEquals(1)
+
+        composeTestRule.onNodeWithTag("sysevents-row-1").performClick()
+        composeTestRule.waitForIdle()
+        // The row, and the detail dialog over it.
+        composeTestRule.onAllNodesWithText(expected, substring = true)
+            .assertCountEquals(ROW_DIALOG_AND_CARDS)
+    }
+
+    @Test
+    fun `event times are 24-hour when the account says so`() =
+        assertEventTimes(is24Hour = true, "2026-08-14 14:05:09")
+
+    @Test
+    fun `event times are 12-hour when the account says so`() =
+        assertEventTimes(is24Hour = false, "2026-08-14 2:05:09 PM")
+
+    private companion object {
+        const val ROW_DIALOG_AND_CARDS = 5
     }
 }

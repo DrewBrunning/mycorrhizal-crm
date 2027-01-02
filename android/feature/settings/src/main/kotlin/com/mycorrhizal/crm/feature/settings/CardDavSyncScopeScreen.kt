@@ -60,6 +60,31 @@ fun CardDavSyncScopeScreen(
     viewModel: CardDavSyncScopeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    CardDavSyncScopeContent(
+        state = state,
+        onBack = onBack,
+        onRetry = viewModel::load,
+        onModeSelected = viewModel::setMode,
+        onToggleCircle = viewModel::toggleCircle,
+        onDefaultCircle = viewModel::setDefaultCircle,
+        onSave = viewModel::save,
+        onConfirmSave = viewModel::confirmSave,
+        onCancelSave = viewModel::cancelSave
+    )
+}
+
+@Composable
+fun CardDavSyncScopeContent(
+    state: CardDavSyncScopeUiState,
+    onBack: () -> Unit = {},
+    onRetry: () -> Unit = {},
+    onModeSelected: (String) -> Unit = {},
+    onToggleCircle: (String) -> Unit = {},
+    onDefaultCircle: (String?) -> Unit = {},
+    onSave: () -> Unit = {},
+    onConfirmSave: () -> Unit = {},
+    onCancelSave: () -> Unit = {}
+) {
     val loadError = state.loadError
     SettingsScaffold(
         title = stringResource(R.string.settings_carddav_scope_title),
@@ -75,19 +100,19 @@ fun CardDavSyncScopeScreen(
 
             loadError != null -> ErrorState(
                 error = loadError,
-                onRetry = viewModel::load,
+                onRetry = onRetry,
                 modifier = padding.fillMaxSize()
             )
 
             else -> SettingsColumn(modifier = padding) {
                 CardDavSyncScopeForm(
                     state = state,
-                    onModeSelected = viewModel::setMode,
-                    onToggleCircle = viewModel::toggleCircle,
-                    onDefaultCircle = viewModel::setDefaultCircle,
-                    onSave = viewModel::save,
-                    onConfirmSave = viewModel::confirmSave,
-                    onCancelSave = viewModel::cancelSave
+                    onModeSelected = onModeSelected,
+                    onToggleCircle = onToggleCircle,
+                    onDefaultCircle = onDefaultCircle,
+                    onSave = onSave,
+                    onConfirmSave = onConfirmSave,
+                    onCancelSave = onCancelSave
                 )
             }
         }
@@ -185,8 +210,14 @@ private fun CardDavSyncScopeForm(
                         onToggle = { onToggleCircle(circle.id) }
                     )
                 }
+                // The sentence is text so it can wrap; only a short label fits the outline (#4602).
+                Text(
+                    text = stringResource(R.string.settings_carddav_scope_default_circle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 LabelledDropdown(
-                    label = stringResource(R.string.settings_carddav_scope_default_circle),
+                    label = stringResource(R.string.settings_carddav_scope_default_circle_short),
                     valueText = defaultValue,
                     options = defaultOptions,
                     onSelect = onDefaultCircle,

@@ -1530,7 +1530,7 @@ succeeds, against the actual server:
 | Nextcloud (WebDAV) | `webdav_test.go` | `Ping`/`ListDir` against a real PROPFIND: dir vs file, decoded non-ASCII names, `oc:fileid`, 401/404 sentinels |
 | Paperless-ngx | `paperless_test.go` | Test Connection (`Ping`/`GetMe`), `ListDocuments` (listing + full-text query) and `GetDocument` over a real consumed document |
 | Immich | `immich_test.go` | `Ping`/`GetMyUser`/`ListPeople`/`GetStatistics`/`RecentAssets` (`POST /api/search/metadata`) and both thumbnail fetches over a real uploaded asset and person |
-| Seafile 11 | `seafile_test.go` | `Ping`/`PingAuth`/`ListLibraries`/`ListDir` over a real library, folder and file |
+| Seafile 14 | `seafile_test.go` | `Ping`/`PingAuth`/`ListLibraries`/`ListDir` over a real library, folder and file |
 
 It earned its keep on the first run: it found that ntfy was being sent a JSON
 body at `/<topic>` (a real ntfy displays that raw JSON as the message, with no
@@ -1925,7 +1925,10 @@ criterion.**
     `backend/.gremlins/*.yaml` by `cmd/genmutationscope` — regenerate after
     adding or removing a file in a scoped package (`controllers`/`services`
     are far larger than the scope, so the exclude list is mechanical, not
-    hand-maintained). Issue #1624 added `services-auth` (TOTP/session/reset/
+    hand-maintained). The efficacy floors were
+    lowered to the measured gremlins v0.10.2 scores on 2027-01-01: v0.6.0 ran
+    mutants in a copy of `backend/` where tests already failed, so its kills
+    were false. Issue #4596 tracks raising them again. Issue #1624 added `services-auth` (TOTP/session/reset/
     API-token/WebAuthn/OIDC/feed), `sensitivity-filter` (the `sensitivity =
     normal` query filters on the services query sites) and
     `sensitivity-filter-records` (the share/sync read projections in

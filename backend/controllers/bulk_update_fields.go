@@ -133,6 +133,9 @@ func (u *bulkFieldUpdate) apply(ctx context.Context, db *gorm.DB, cfg config.Con
 			if err := models.SuppressPreferenceAndFieldProjectionEcho(tx, &contact, record); err != nil {
 				return err
 			}
+			if err := models.SuppressTagProjectionEcho(tx, &contact, record); err != nil {
+				return err
+			}
 			models.ApplyRecordToContact(&contact, record, u.photoDir)
 			// ApplyRecordToContact only copies a non-empty envelope gender
 			// (the legacy sibling field wins otherwise), so a clear must

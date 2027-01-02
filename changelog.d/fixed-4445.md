@@ -1,1 +1,0 @@
-- **Yearly reminders starting on 29 February default to 1 March on Android** ([#4445](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4445)): the reminder form suggested 28 February, unlike the web app and server.

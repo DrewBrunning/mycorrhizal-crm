@@ -38,6 +38,7 @@ import {
   syncCalendarSubscription,
   updateCalendarSubscription,
 } from '../api/calendars';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { formatLocalDate, formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { daysSince, terminalReasonKey } from '../utils/syncHealth';
@@ -195,6 +196,8 @@ export default function CalendarSyncSettings() {
     setCalendarToDelete(cal);
     setDeleteDialogOpen(true);
   };
+
+  const refocus = useRefocusAfterFailure(`${Object.values(syncing).join()}:${deleting}:${loading}`);
 
   const handleDeleteConfirm = async () => {
     if (!calendarToDelete) return;
@@ -373,7 +376,7 @@ export default function CalendarSyncSettings() {
               </Alert>
             )}
 
-            {loading ? (
+            {loading && calendars.length === 0 ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
                 <CircularProgress size={24} />
               </Box>
@@ -399,7 +402,10 @@ export default function CalendarSyncSettings() {
                           <span>
                             <IconButton
                               size="small"
-                              onClick={() => void handleSync(cal)}
+                              onClick={(e) => {
+                                refocus(e.currentTarget);
+                                void handleSync(cal);
+                              }}
                               disabled={!!syncing[cal.id]}
                               aria-label={t('settings.calendarSync.syncNow')}
                             >
@@ -614,7 +620,10 @@ export default function CalendarSyncSettings() {
           <Button
             color="error"
             variant="contained"
-            onClick={() => void handleDeleteConfirm()}
+            onClick={(e) => {
+              refocus(e.currentTarget);
+              void handleDeleteConfirm();
+            }}
             disabled={deleting}
           >
             {t('common.delete')}

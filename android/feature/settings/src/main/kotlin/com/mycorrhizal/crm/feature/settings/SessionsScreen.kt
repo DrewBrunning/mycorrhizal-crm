@@ -61,8 +61,6 @@ fun SessionsScreen(
     val events by viewModel.events.collectAsStateWithLifecycle()
     val currentOnLoggedOut = rememberUpdatedState(onLoggedOut)
     val dataLoss by viewModel.dataLoss.collectAsStateWithLifecycle()
-    var pendingRevoke by remember { mutableStateOf<SessionInfo?>(null) }
-    var confirmRevokeOthers by remember { mutableStateOf(false) }
 
     LaunchedEffect(events) {
         when (events) {
@@ -74,6 +72,37 @@ fun SessionsScreen(
             else -> Unit
         }
     }
+
+    SessionsContent(
+        state = state,
+        onBack = onBack,
+        onRetry = viewModel::load,
+        onRevoke = viewModel::revoke,
+        onRevokeOthers = viewModel::revokeOthers
+    )
+
+    dataLoss?.let {
+        DataLossDialog(
+            prompt = it,
+            confirmLabel = stringResource(R.string.settings_sessions_revoke_current),
+            plainTitle = stringResource(R.string.settings_sessions_revoke_current_dialog_title),
+            onChoice = viewModel::onDataLoss,
+            plainBody = stringResource(R.string.settings_sessions_revoke_current_dialog_body)
+        )
+    }
+}
+
+@Suppress("LongMethod")
+@Composable
+fun SessionsContent(
+    state: SessionsUiState,
+    onBack: () -> Unit = {},
+    onRetry: () -> Unit = {},
+    onRevoke: (SessionInfo) -> Unit = {},
+    onRevokeOthers: () -> Unit = {}
+) {
+    var pendingRevoke by remember { mutableStateOf<SessionInfo?>(null) }
+    var confirmRevokeOthers by remember { mutableStateOf(false) }
 
     SettingsScaffold(
         title = stringResource(R.string.settings_sessions_title),
@@ -127,7 +156,7 @@ fun SessionsScreen(
 
                 state.sessions.isEmpty() && loadError != null -> ErrorState(
                     error = loadError,
-                    onRetry = viewModel::load
+                    onRetry = onRetry
                 )
 
                 state.sessions.isEmpty() -> Text(
@@ -149,7 +178,7 @@ fun SessionsScreen(
                             busy = session.id in state.busyIds,
                             onRevoke = {
                                 if (session.current) {
-                                    viewModel.revoke(session)
+                                    onRevoke(session)
                                 } else {
                                     pendingRevoke = session
                                 }
@@ -193,7 +222,7 @@ fun SessionsScreen(
                 TextButton(
                     onClick = {
                         pendingRevoke = null
-                        viewModel.revoke(session)
+                        onRevoke(session)
                     },
                     modifier = Modifier.buttonFocusRing()
                 ) {
@@ -208,16 +237,6 @@ fun SessionsScreen(
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
-        )
-    }
-
-    dataLoss?.let {
-        DataLossDialog(
-            prompt = it,
-            confirmLabel = stringResource(R.string.settings_sessions_revoke_current),
-            plainTitle = stringResource(R.string.settings_sessions_revoke_current_dialog_title),
-            onChoice = viewModel::onDataLoss,
-            plainBody = stringResource(R.string.settings_sessions_revoke_current_dialog_body)
         )
     }
 
@@ -240,7 +259,7 @@ fun SessionsScreen(
                 TextButton(
                     onClick = {
                         confirmRevokeOthers = false
-                        viewModel.revokeOthers()
+                        onRevokeOthers()
                     },
                     modifier = Modifier.buttonFocusRing()
                 ) {
@@ -369,14 +388,22 @@ private fun SessionRow(
         }
         if (lastSeen.isNotBlank()) {
             Text(
-                text = "${stringResource(R.string.settings_sessions_last_seen)} $lastSeen",
+                text = stringResource(
+                    R.string.settings_label_value,
+                    stringResource(R.string.settings_sessions_last_seen),
+                    lastSeen
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (expires.isNotBlank()) {
             Text(
-                text = "${stringResource(R.string.settings_sessions_expiry)} $expires",
+                text = stringResource(
+                    R.string.settings_label_value,
+                    stringResource(R.string.settings_sessions_expiry),
+                    expires
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

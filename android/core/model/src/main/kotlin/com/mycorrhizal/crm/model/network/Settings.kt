@@ -21,6 +21,10 @@ data class UpdateLanguageRequest(val language: String)
 @JsonClass(generateAdapter = true)
 data class UpdateDateFormatRequest(@Json(name = "date_format") val dateFormat: String)
 
+/** PATCH /users/time-format request body — `{ time_format: "24h" }`. */
+@JsonClass(generateAdapter = true)
+data class UpdateTimeFormatRequest(@Json(name = "time_format") val timeFormat: String)
+
 /** POST /users/change-password request body. */
 @JsonClass(generateAdapter = true)
 data class ChangePasswordRequest(

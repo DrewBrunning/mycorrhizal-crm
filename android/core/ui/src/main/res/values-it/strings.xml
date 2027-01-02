@@ -421,6 +421,7 @@
     <string name="contact_kind">Tipo</string>
     <string name="contact_kind_human">Persona</string>
     <string name="contact_kind_animal">Animale</string>
+    <string name="contact_kind_choose">Scegli tipo</string>
     <string name="contact_language">Lingua</string>
     <string name="contact_circles_select">Seleziona cerchia…</string>
     <string name="contact_tags_select">Seleziona tag…</string>
@@ -779,6 +780,10 @@
     <string name="settings_date_format_us_mmmm">Americano esteso (MMMM G, AAAA)</string>
     <string name="settings_date_format_eu_mmm">Europeo abbreviato (G MMM, AAAA)</string>
     <string name="settings_date_format_eu_mmmm">Europeo esteso (GG MMMM, AAAA)</string>
+    <string name="settings_time_format">Formato ora</string>
+    <string name="settings_time_format_auto">Automatico (in base al dispositivo)</string>
+    <string name="settings_time_format_12h">12 ore (3:30 PM)</string>
+    <string name="settings_time_format_24h">24 ore (15:30)</string>
 
     <!-- Settings: password change (M25) -->
     <string name="settings_password_title">Cambia password</string>
@@ -853,6 +858,8 @@
     <string name="settings_device_grants_never_used">Mai</string>
     <string name="settings_device_grants_unnamed">Dispositivo senza nome</string>
     <string name="settings_device_grants_revoke">Revoca</string>
+    <string name="settings_device_grants_revoke_named">Revoca %1$s, ultimo utilizzo %2$s</string>
+    <string name="settings_device_grants_revoke_named_duplicate">Revoca %1$s, ultimo utilizzo %2$s (dispositivo %3$d)</string>
     <string name="settings_device_grants_revoking">Revoca in corso…</string>
     <string name="settings_device_grants_revoke_all">Revoca tutti i dispositivi</string>
     <string name="settings_device_grants_revoke_all_title">Revocare tutti i dispositivi?</string>
@@ -1012,13 +1019,11 @@
     <string name="settings_calendar_sync_dialog_info">Mycorrhizal importa periodicamente eventi da questo calendario come attività. L\'eliminazione dell\'abbonamento mantiene le attività già importate.</string>
     <string name="settings_calendar_sync_empty">Ancora nessun calendario</string>
     <string name="settings_calendar_sync_disabled">Disattivato</string>
-    <string name="settings_calendar_sync_sync_now_named">Sincronizza %1$s ora</string>
-    <string name="settings_calendar_sync_edit_named">Modifica %1$s</string>
-    <string name="settings_calendar_sync_delete_named">Elimina %1$s</string>
     <string name="settings_calendar_sync_delete_title">Elimina calendario</string>
     <string name="settings_calendar_sync_delete_body">Eliminare \"%1$s\"? Le attività già importate vengono mantenute.</string>
     <string name="settings_calendar_sync_never_synced">Mai sincronizzato</string>
     <string name="settings_calendar_sync_last_synced">Ultima sincronizzazione %1$s</string>
+    <string name="settings_label_value">%1$s %2$s</string>
     <plurals name="settings_calendar_sync_sync_success">
         <item quantity="one">Sincronizzato: %1$d creato, %2$d aggiornati, %3$d saltati</item>
         <item quantity="many">Sincronizzato: %1$d creati, %2$d aggiornati, %3$d saltati</item>
@@ -1107,6 +1112,7 @@
     <string name="settings_notifications_ntfy_enable">Invia promemoria via ntfy</string>
     <string name="settings_notifications_ntfy_url">URL server ntfy</string>
     <string name="settings_notifications_ntfy_topic">Argomento</string>
+    <string name="settings_notifications_ntfy_topic_placeholder">i-miei-promemoria</string>
     <string name="settings_notifications_ntfy_token">Token di accesso ntfy</string>
     <string name="settings_notifications_ntfy_token_hint_new">Facoltativo. Serve solo se il tuo server ntfy richiede l\'autenticazione per pubblicare.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Un token è già salvato. Lascia il campo vuoto per mantenerlo.</string>
@@ -2431,6 +2437,7 @@
     <string name="bulk_edit_fields">Modifica campi</string>
     <string name="bulk_edit_fields_hint">Vengono modificati solo i campi che compili o contrassegni come Svuota. Tutto il resto resta invariato.</string>
     <string name="bulk_edit_fields_clear">Svuota</string>
+    <string name="bulk_edit_fields_clear_named">Cancella %1$s</string>
     <string name="bulk_edit_fields_apply">Applica</string>
     <string name="bulk_field_organization">Organizzazione</string>
     <string name="bulk_field_department">Reparto</string>
@@ -4584,6 +4591,7 @@
     <string name="settings_carddav_scope_included_circles">Cerchie incluse</string>
     <string name="settings_carddav_scope_excluded_circles">Cerchie escluse</string>
     <string name="settings_carddav_scope_default_circle">Cerchia predefinita per i contatti creati sul telefono</string>
+    <string name="settings_carddav_scope_default_circle_short">Cerchia predefinita</string>
     <string name="settings_carddav_scope_no_default_circle">Nessuna cerchia predefinita</string>
     <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">Verranno sincronizzati %1$d contatti su %2$d.</string>
     <string name="settings_carddav_scope_help">I contatti aggiunti tramite un abbonamento CardDAV non hanno una cerchia, quindi si sincronizzano solo con «Tutti i contatti» o «Tutti i contatti tranne le cerchie selezionate». Ridurre l’ambito elimina i contatti rimossi alla prossima sincronizzazione del dispositivo; Mycorrhizal conserva tutti i record.</string>
@@ -4706,6 +4714,7 @@
     <string name="settings_system_status_config_features">Funzionalità abilitate</string>
     <string name="settings_system_status_storage_filesystem">File system</string>
     <string name="settings_system_status_storage_used_of">%1$s di %2$s usati</string>
+    <string name="settings_system_status_storage_used_percent">%1$s (%2$s)</string>
     <string name="settings_system_status_storage_free">Libero</string>
     <string name="settings_system_status_storage_directories">Directory di archiviazione</string>
     <plurals name="settings_system_status_storage_file_count">

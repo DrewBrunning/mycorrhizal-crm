@@ -13,3 +13,15 @@ fun formatInstant(iso: String?): String {
     val formatted = DateFormat.formatDateTime(iso, LocalDateFormat.current, LocalIs24Hour.current)
     return formatted.ifEmpty { iso.orEmpty() }
 }
+
+/** [formatInstant] with seconds, where events can follow each other within a minute. */
+@Composable
+fun formatInstantWithSeconds(iso: String?): String {
+    val formatted = DateFormat.formatDateTime(
+        iso,
+        LocalDateFormat.current,
+        LocalIs24Hour.current,
+        withSeconds = true
+    )
+    return formatted.ifEmpty { iso.orEmpty() }
+}

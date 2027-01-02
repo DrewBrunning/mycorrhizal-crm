@@ -5,14 +5,20 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import com.mycorrhizal.crm.domain.backup.BundleBackupStatus
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
@@ -354,5 +360,56 @@ class DataScreenTest {
                 "unencrypted file. Keep it somewhere safe and do not share it. To give a copy to " +
                 "someone else, use the vCard or JSContact export instead. File attachments are " +
                 "not included."
+    }
+
+    // Issue #4602: the row says it opens something, and a loss is not neutral grey.
+    @Test
+    fun `the unsent row has a chevron and shows losses as an error`() {
+        val colors = mutableListOf<androidx.compose.ui.graphics.Color>()
+        var error = androidx.compose.ui.graphics.Color.Unspecified
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                error = androidx.compose.material3.MaterialTheme.colorScheme.error
+                UnsentItemsRow(
+                    summary = UnsentSummary(losses = 1, unseenLosses = 1),
+                    onClick = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("unsent-items-chevron", useUnmergedTree = true)
+            .assertExists()
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeTestRule.onNodeWithText("1 possible loss", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(results)
+        colors += results.single().layoutInput.style.color
+        assertEquals(listOf(error), colors)
+    }
+
+    @Test
+    fun `a loading button shows a spinner the size of its icon`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ExportRow(
+                    labelRes = com.mycorrhizal.crm.ui.R.string.data_export_csv,
+                    exporting = true,
+                    onClick = {}
+                )
+            }
+        }
+        composeTestRule.onNode(
+            hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate),
+            useUnmergedTree = true
+        ).assertHeightIsEqualTo(18.dp)
+    }
+
+    // Issue #4603: TalkBack's heading navigation reaches each section.
+    @Test
+    fun `the section titles are headings`() {
+        setScreen()
+        listOf("Export", "Relationships", "Addresses").forEach { title ->
+            composeTestRule.onNode(hasText(title) and isHeading()).assertExists()
+        }
     }
 }

@@ -219,10 +219,9 @@ import com.mycorrhizal.crm.feature.users.UsersScreen
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ShareGrantEntityTypes
 import com.mycorrhizal.crm.model.util.DateFormat
-import com.mycorrhizal.crm.model.util.TimeFormatPreference
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
-import com.mycorrhizal.crm.ui.LocalIs24Hour
+import com.mycorrhizal.crm.ui.LocalIsApiTokenSession
 import com.mycorrhizal.crm.ui.LocalPendingShareGrantCount
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerUrl
@@ -557,18 +556,21 @@ fun MycorrhizalApp(
             retention = retention
         ) {
             Box(Modifier.fillMaxSize()) {
-                MainScaffold(
-                    drawerState = drawerState,
-                    serverUrl = session.serverUrl.orEmpty(),
-                    dateFormat = session.dateFormat ?: DateFormat.EU,
-                    username = session.username,
-                    serverVersion = serverVersion,
-                    serverCapabilities = serverCapabilities,
-                    deepLinks = deepLinks,
-                    onDeepLinkHandled = onDeepLinkHandled,
-                    shares = shares,
-                    onShareHandled = onShareHandled
-                )
+                ProvideTimeFormat(session.timeFormat) {
+                    MainScaffold(
+                        drawerState = drawerState,
+                        serverUrl = session.serverUrl.orEmpty(),
+                        dateFormat = session.dateFormat ?: DateFormat.EU,
+                        username = session.username,
+                        isApiToken = session.isApiToken,
+                        serverVersion = serverVersion,
+                        serverCapabilities = serverCapabilities,
+                        deepLinks = deepLinks,
+                        onDeepLinkHandled = onDeepLinkHandled,
+                        shares = shares,
+                        onShareHandled = onShareHandled
+                    )
+                }
                 val outdatedVersion = serverOutdatedNoticeVersion
                 if (outdatedVersion != null) {
                     // Floats above the bottom of the screen rather than
@@ -596,12 +598,10 @@ fun MycorrhizalApp(
     // Issue #722: the one-shot biometric-enrollment prompt after an
     // interactive login. Its dialog renders in its own window, so mounting it
     // here (above every surface) needs no layout container.
-    // Issue #692: enrollment mints a server device grant (v0.6.10+), so the
-    // prompt is suppressed once the session's server is known to be older —
-    // offering it there would fail with a 404 mid-flow. A still-unknown server
-    // version fails open to showing the prompt (the policy's default posture).
+    // Issue #692 / #4449: suppressed where enrollment would fail mid-flow (see
+    // offersBiometricEnrollment).
     if (showEnrollmentPrompt &&
-        ServerCapabilities.isSupported(serverVersion, ServerFeature.DEVICE_GRANT_SIGNIN)
+        offersBiometricEnrollment(session.isApiToken, serverVersion)
     ) {
         BiometricEnrollmentPromptHost(onDone = { showEnrollmentPrompt = false })
     }
@@ -644,6 +644,7 @@ private fun MainScaffold(
     serverUrl: String,
     dateFormat: String = DateFormat.EU,
     username: String? = null,
+    isApiToken: Boolean = false,
     serverVersion: AppVersion? = null,
     serverCapabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown,
     deepLinks: kotlinx.coroutines.flow.Flow<PendingDeepLink?> = kotlinx.coroutines.flow.flowOf(
@@ -775,10 +776,8 @@ private fun MainScaffold(
     CompositionLocalProvider(
         LocalDrawerOpen provides drawerState.isOpen,
         LocalServerUrl provides serverUrl,
+        LocalIsApiTokenSession provides isApiToken,
         LocalDateFormat provides dateFormat,
-        LocalIs24Hour provides TimeFormatPreference.AUTO.is24Hour(
-            android.text.format.DateFormat.is24HourFormat(LocalContext.current)
-        ),
         LocalServerVersion provides serverVersion,
         LocalServerCapabilities provides serverCapabilities,
         LocalPendingShareGrantCount provides if (sharesOffered) pendingShares else 0,
@@ -2209,31 +2208,35 @@ private fun AppNavGraph(
                 onApiTokens = { navController.navigate("api-tokens") },
                 // Issue #3896: the account's active server-side sessions.
                 onSessions = { navController.navigate(SettingsRoutes.SESSIONS) },
-                // Issue #3354: read-only MCP assistant activity.
-                onAssistantActivity = { navController.navigate("assistant-activity") },
                 // Issue #3898: self-service account deletion (remote servers only).
                 onDeleteAccount = { navController.navigate(SettingsRoutes.DELETE_ACCOUNT) }
             )
         }
         // Issue #3898: delete the signed-in account; success clears the session like Log out.
         composable(SettingsRoutes.DELETE_ACCOUNT) {
-            DeleteAccountScreen(
-                onBack = { navController.popBackStack() },
-                onLoggedOut = { navController.popBackStack() }
-            )
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                DeleteAccountScreen(
+                    onBack = { navController.popBackStack() },
+                    onLoggedOut = { navController.popBackStack() }
+                )
+            }
         }
         // Issue #3896: active sessions; signing out this device follows the Log out path.
         composable(SettingsRoutes.SESSIONS) {
-            SessionsScreen(
-                onBack = { navController.popBackStack() },
-                onLoggedOut = { navController.popBackStack() }
-            )
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                SessionsScreen(
+                    onBack = { navController.popBackStack() },
+                    onLoggedOut = { navController.popBackStack() }
+                )
+            }
         }
         composable(SettingsRoutes.CHANGE_PASSWORD) {
-            ChangePasswordScreen(
-                onBack = { navController.popBackStack() },
-                onLoggedOut = { navController.popBackStack() }
-            )
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                ChangePasswordScreen(
+                    onBack = { navController.popBackStack() },
+                    onLoggedOut = { navController.popBackStack() }
+                )
+            }
         }
         composable(SettingsRoutes.APPEARANCE) {
             AppearanceSettingsScreen(
@@ -2244,12 +2247,16 @@ private fun AppNavGraph(
         composable(SettingsRoutes.PRIVACY) {
             PrivacySettingsScreen(
                 onBack = { navController.popBackStack() },
-                onDeviceGrants = { navController.navigate(SettingsRoutes.DEVICE_GRANTS) }
+                onDeviceGrants = { navController.navigate(SettingsRoutes.DEVICE_GRANTS) },
+                // Issue #3354: read-only MCP assistant activity.
+                onAssistantActivity = { navController.navigate("assistant-activity") }
             )
         }
         // Issue #3301: enrolled biometric devices (device grants).
         composable(SettingsRoutes.DEVICE_GRANTS) {
-            DeviceGrantsScreen(onBack = { navController.popBackStack() })
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                DeviceGrantsScreen(onBack = { navController.popBackStack() })
+            }
         }
         composable(SettingsRoutes.CONTACTS_FIELDS) {
             ContactsFieldsSettingsScreen(
@@ -2298,7 +2305,9 @@ private fun AppNavGraph(
             CardDavSyncScopeScreen(onBack = { navController.popBackStack() })
         }
         composable(SettingsRoutes.FEEDS) {
-            FeedsScreen(onBack = { navController.popBackStack() })
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                FeedsScreen(onBack = { navController.popBackStack() })
+            }
         }
         composable(SettingsRoutes.ADMINISTRATION) {
             AdministrationSettingsScreen(
@@ -2325,7 +2334,9 @@ private fun AppNavGraph(
                         "https://github.com/DrewBrunning/mycorrhizal-crm/issues/new".toUri()
                     )
                     runCatching { context.startActivity(intent) }
-                }
+                },
+                // Issue #4448: admins reach System status from here too.
+                onSystemStatus = { navController.navigate(SettingsRoutes.SYSTEM_STATUS) }
             )
         }
         composable(SettingsRoutes.ABOUT_LICENSES) {
@@ -2433,9 +2444,11 @@ private fun AppNavGraph(
         }
         // Issue #413's Android follow-up (#573): API token management.
         composable("api-tokens") {
-            ApiTokensScreen(
-                onBack = { navController.popBackStack() }
-            )
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                ApiTokensScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
         // Issue #3354: read-only MCP assistant activity.
         composable("assistant-activity") {
@@ -2451,15 +2464,19 @@ private fun AppNavGraph(
         }
         // Issue #814 Phase 2: TOTP two-factor enrollment/management.
         composable("two-factor") {
-            TwoFactorScreen(
-                onBack = { navController.popBackStack() }
-            )
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                TwoFactorScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
         // Issue #1293 / ADR 0034: passkey enrollment/management.
         composable("passkeys") {
-            PasskeysScreen(
-                onBack = { navController.popBackStack() }
-            )
+            CredentialDestination(onBack = { navController.popBackStack() }) {
+                PasskeysScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
         composable("notification-channels") {
             NotificationChannelsScreen(

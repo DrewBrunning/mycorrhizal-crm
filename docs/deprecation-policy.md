@@ -184,7 +184,8 @@ whose removal would lose data follows the data-retention lifecycle
 
 **The promise — nothing on a covered surface is removed without a completed
 window — took effect at `1.0.0`.** The project is on the `1.x` line, so it
-applies to every covered surface. The register and signals ran during `0.x`,
+applies to every covered surface, except a security fix under the
+[breaking-change policy's exception](breaking-change-policy.html#security-exception). The register and signals ran during `0.x`,
 and announced `0.x` deprecations still got a real window and replacement; that
 history does not relax the current rule.
 

@@ -1,1 +1,0 @@
-- **Testing a notification now shows the settings it saved** ([#4125](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4125)): the web Notifications card clears a new ntfy token, resets a pending removal, and updates the stored-token controls after a test.

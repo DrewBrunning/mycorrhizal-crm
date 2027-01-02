@@ -1,1 +1,0 @@
-- **Single sign-on accounts no longer see a Change Password card** ([#4237](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4237)): the account settings page hides it when the account has no local password.

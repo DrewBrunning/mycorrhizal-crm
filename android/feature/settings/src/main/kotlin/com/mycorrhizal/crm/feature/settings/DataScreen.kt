@@ -9,10 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.AlertDialog
@@ -21,7 +22,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,8 +43,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -56,6 +58,7 @@ import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
 import com.mycorrhizal.crm.model.network.formatSuggestionAddress
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -103,208 +106,19 @@ fun DataScreen(
     // picker opens only after the user confirms that.
     var confirmingBundle by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    // Issue #1758: a top-level drawer destination opens the drawer (no Back arrow);
-                    // null at Expanded width where the rail replaces it.
-                    onMenuClick?.let { onMenu ->
-                        IconButton(
-                            onClick = onMenu,
-                            modifier = Modifier.focusRing(shape = CircleShape)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Menu,
-                                contentDescription = stringResource(R.string.cd_menu)
-                            )
-                        }
-                    }
-                },
-                title = {
-                    Text(
-                        stringResource(R.string.settings_data),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                colors = brandTopAppBarColors()
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // ADR 0052: only while there is something to show (#4328 makes it permanent).
-            state.unsent?.let { summary ->
-                UnsentItemsRow(summary, onClick = onUnsentItems)
-                HorizontalDivider()
-            }
-            Text(
-                text = stringResource(R.string.data_export_section),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = stringResource(R.string.data_export_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            // Issue #4429: covers the CSV and the bundle rows below.
-            Text(
-                text = stringResource(R.string.data_export_sensitivity_notice),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            // Issue #1264 / ADR 0028 Decision 3: the full-fidelity, re-importable
-            // backup. First in the list — it is the export a Local profile's
-            // only copy of the data depends on.
-            ExportRow(
-                labelRes = R.string.data_export_bundle,
-                exporting = state.isExporting,
-                onClick = { confirmingBundle = true },
-                modifier = Modifier.testTag("export-account-bundle")
-            )
-            if (state.canRestoreBundle) {
-                ExportRow(
-                    labelRes = R.string.data_restore_bundle,
-                    exporting = state.isExporting,
-                    onClick = onRestoreBundle,
-                    modifier = Modifier.testTag("restore-account-bundle")
-                )
-            }
-            ExportRow(
-                labelRes = R.string.data_export_csv,
-                exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.CSV) }
-            )
-            ExportRow(
-                labelRes = R.string.data_export_vcard4,
-                exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.VCF4) }
-            )
-            ExportRow(
-                labelRes = R.string.data_export_vcard3,
-                exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.VCF3) }
-            )
-            ExportRow(
-                labelRes = R.string.data_export_jscontact,
-                exporting = state.isExporting,
-                onClick = { viewModel.export(DataExportKind.JSCONTACT) }
-            )
-            // Issue #692: the audit-log export endpoint shipped in v0.6.1, so on
-            // a v0.6.0 server the row is hidden rather than 404ing.
-            if (ServerCapabilities.isSupported(
-                    LocalServerVersion.current,
-                    ServerFeature.AUDIT_EXPORT
-                )
-            ) {
-                ExportRow(
-                    labelRes = R.string.data_export_audit,
-                    exporting = state.isExporting,
-                    onClick = { viewModel.export(DataExportKind.AUDIT_CSV) }
-                )
-            }
-            // Issue #835 (web parity, T9 follow-up): pick sections + opt in to
-            // sensitive data for one export, instead of the fixed rows above.
-            ExportRow(
-                labelRes = R.string.data_export_custom,
-                exporting = state.isExporting,
-                onClick = onCustomExport
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-            Text(
-                text = stringResource(R.string.data_relationships_section),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = stringResource(R.string.data_relationships_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            state.suggestedRelationshipCount?.let { count ->
-                Text(
-                    text = if (count > 0) {
-                        pluralStringResource(R.plurals.data_relationships_generated, count, count)
-                    } else {
-                        stringResource(R.string.data_relationships_none)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            val suggestingLabel = stringResource(R.string.a11y_state_saving)
-            Button(
-                onClick = viewModel::suggestRelationships,
-                enabled = !state.isSuggestingRelationships,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics {
-                        if (state.isSuggestingRelationships) {
-                            stateDescription =
-                                suggestingLabel
-                        }
-                    }.buttonFocusRing()
-            ) {
-                if (state.isSuggestingRelationships) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
-                }
-                Text(stringResource(R.string.settings_suggest_relationships))
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-            Text(
-                text = stringResource(R.string.data_address_section),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = stringResource(R.string.data_address_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val loadingLabel = stringResource(R.string.a11y_state_loading)
-            // Filled Button, matching the sibling "Suggest relationships"
-            // primary action above — the two scans are peer affordances.
-            Button(
-                onClick = viewModel::scanAddressSuggestions,
-                enabled = !state.suggestionsLoading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }.buttonFocusRing()
-            ) {
-                if (state.suggestionsLoading) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
-                }
-                Text(stringResource(R.string.data_suggest_addresses))
-            }
-
-            if (state.suggestionsLoaded) {
-                if (state.addressSuggestions.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.data_address_suggestions_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    state.addressSuggestions.forEach { suggestion ->
-                        AddressSuggestionRow(
-                            suggestion = suggestion,
-                            pending = state.applyingKey == suggestionKey(suggestion),
-                            onApply = { viewModel.applySuggestion(suggestion) }
-                        )
-                    }
-                }
-            }
-        }
-    }
+    DataContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        onMenuClick = onMenuClick,
+        onCustomExport = onCustomExport,
+        onRestoreBundle = onRestoreBundle,
+        onUnsentItems = onUnsentItems,
+        onExportBundle = { confirmingBundle = true },
+        onExport = viewModel::export,
+        onSuggestRelationships = viewModel::suggestRelationships,
+        onScanAddressSuggestions = viewModel::scanAddressSuggestions,
+        onApplySuggestion = viewModel::applySuggestion
+    )
 
     if (confirmingBundle) {
         BundleExportConfirmDialog(
@@ -339,6 +153,237 @@ fun DataScreen(
         LaunchedEffect(message) {
             snackbarHostState.showSnackbar(message)
             viewModel.onInfoShown()
+        }
+    }
+}
+
+@Suppress("LongMethod", "LongParameterList")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DataContent(
+    state: DataUiState,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onMenuClick: (() -> Unit)? = {},
+    onCustomExport: () -> Unit = {},
+    onRestoreBundle: () -> Unit = {},
+    onUnsentItems: () -> Unit = {},
+    onExportBundle: () -> Unit = {},
+    onExport: (DataExportKind) -> Unit = {},
+    onSuggestRelationships: () -> Unit = {},
+    onScanAddressSuggestions: () -> Unit = {},
+    onApplySuggestion: (ContactAddressSuggestion) -> Unit = {}
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    // Issue #1758: a top-level drawer destination opens the drawer (no Back arrow);
+                    // null at Expanded width where the rail replaces it.
+                    onMenuClick?.let { onMenu ->
+                        AccessibleIconButton(
+                            onClick = onMenu
+                        ) {
+                            Icon(
+                                Icons.Outlined.Menu,
+                                contentDescription = stringResource(R.string.cd_menu)
+                            )
+                        }
+                    }
+                },
+                title = {
+                    Text(
+                        stringResource(R.string.settings_data),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
+                colors = brandTopAppBarColors()
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // ADR 0052: only while there is something to show (#4328 makes it permanent).
+            state.unsent?.let { summary ->
+                UnsentItemsRow(summary, onClick = onUnsentItems)
+                HorizontalDivider()
+            }
+            Text(
+                text = stringResource(R.string.data_export_section),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = stringResource(R.string.data_export_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // Issue #4429: covers the CSV and the bundle rows below.
+            Text(
+                text = stringResource(R.string.data_export_sensitivity_notice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // Issue #1264 / ADR 0028 Decision 3: the full-fidelity, re-importable
+            // backup. First in the list — it is the export a Local profile's
+            // only copy of the data depends on.
+            ExportRow(
+                labelRes = R.string.data_export_bundle,
+                exporting = state.isExporting,
+                onClick = onExportBundle,
+                modifier = Modifier.testTag("export-account-bundle")
+            )
+            if (state.canRestoreBundle) {
+                ExportRow(
+                    labelRes = R.string.data_restore_bundle,
+                    exporting = state.isExporting,
+                    onClick = onRestoreBundle,
+                    modifier = Modifier.testTag("restore-account-bundle")
+                )
+            }
+            ExportRow(
+                labelRes = R.string.data_export_csv,
+                exporting = state.isExporting,
+                onClick = { onExport(DataExportKind.CSV) }
+            )
+            ExportRow(
+                labelRes = R.string.data_export_vcard4,
+                exporting = state.isExporting,
+                onClick = { onExport(DataExportKind.VCF4) }
+            )
+            ExportRow(
+                labelRes = R.string.data_export_vcard3,
+                exporting = state.isExporting,
+                onClick = { onExport(DataExportKind.VCF3) }
+            )
+            ExportRow(
+                labelRes = R.string.data_export_jscontact,
+                exporting = state.isExporting,
+                onClick = { onExport(DataExportKind.JSCONTACT) }
+            )
+            // Issue #692: the audit-log export endpoint shipped in v0.6.1, so on
+            // a v0.6.0 server the row is hidden rather than 404ing.
+            if (ServerCapabilities.isSupported(
+                    LocalServerVersion.current,
+                    ServerFeature.AUDIT_EXPORT
+                )
+            ) {
+                ExportRow(
+                    labelRes = R.string.data_export_audit,
+                    exporting = state.isExporting,
+                    onClick = { onExport(DataExportKind.AUDIT_CSV) }
+                )
+            }
+            // Issue #835 (web parity, T9 follow-up): pick sections + opt in to
+            // sensitive data for one export, instead of the fixed rows above.
+            ExportRow(
+                labelRes = R.string.data_export_custom,
+                exporting = state.isExporting,
+                onClick = onCustomExport
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+            Text(
+                text = stringResource(R.string.data_relationships_section),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = stringResource(R.string.data_relationships_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            state.suggestedRelationshipCount?.let { count ->
+                Text(
+                    text = if (count > 0) {
+                        pluralStringResource(R.plurals.data_relationships_generated, count, count)
+                    } else {
+                        stringResource(R.string.data_relationships_none)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            val suggestingLabel = stringResource(R.string.a11y_state_saving)
+            Button(
+                onClick = onSuggestRelationships,
+                enabled = !state.isSuggestingRelationships,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        if (state.isSuggestingRelationships) {
+                            stateDescription =
+                                suggestingLabel
+                        }
+                    }.buttonFocusRing()
+            ) {
+                if (state.isSuggestingRelationships) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                }
+                Text(
+                    stringResource(R.string.settings_suggest_relationships),
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+            Text(
+                text = stringResource(R.string.data_address_section),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = stringResource(R.string.data_address_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val loadingLabel = stringResource(R.string.a11y_state_loading)
+            // Filled Button, matching the sibling "Suggest relationships"
+            // primary action above — the two scans are peer affordances.
+            Button(
+                onClick = onScanAddressSuggestions,
+                enabled = !state.suggestionsLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }.buttonFocusRing()
+            ) {
+                if (state.suggestionsLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                }
+                Text(stringResource(R.string.data_suggest_addresses), textAlign = TextAlign.Center)
+            }
+
+            if (state.suggestionsLoaded) {
+                if (state.addressSuggestions.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.data_address_suggestions_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    state.addressSuggestions.forEach { suggestion ->
+                        AddressSuggestionRow(
+                            suggestion = suggestion,
+                            pending = state.applyingKey == suggestionKey(suggestion),
+                            onApply = { onApplySuggestion(suggestion) }
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -440,9 +485,8 @@ private fun suggestionKey(suggestion: ContactAddressSuggestion): String =
  * formats can't race the single one-shot slot.
  */
 @Composable
-private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
+internal fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(stringResource(R.string.unsent_title)) },
         supportingContent = {
             Column {
                 if (!summary.available) {
@@ -458,20 +502,30 @@ private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
                     )
                     val unseen = summary.unseenLosses
                     if (unseen > 0) {
-                        Text(pluralStringResource(R.plurals.unsent_losses_count, unseen, unseen))
+                        Text(
+                            pluralStringResource(R.plurals.unsent_losses_count, unseen, unseen),
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
+        },
+        trailingContent = {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.testTag("unsent-items-chevron")
+            )
         },
         modifier = Modifier
             .testTag("unsent-items")
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) { Text(stringResource(R.string.unsent_title)) }
 }
 
 @Composable
-private fun ExportRow(
+internal fun ExportRow(
     labelRes: Int,
     exporting: Boolean,
     onClick: () -> Unit,
@@ -486,9 +540,12 @@ private fun ExportRow(
             .semantics { if (exporting) stateDescription = loadingLabel }.buttonFocusRing()
     ) {
         if (exporting) {
-            CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                strokeWidth = 2.dp
+            )
         }
-        Text(stringResource(labelRes))
+        Text(stringResource(labelRes), textAlign = TextAlign.Center)
     }
 }
 

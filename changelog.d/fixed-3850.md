@@ -1,1 +1,0 @@
-- **Households no longer copy a private address** ([#3850](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3850)): when you accept a suggested household and one of the matching addresses is marked private or secret, the household is still created with its members but is left without an address, so a hidden address is never shown as the household's address.

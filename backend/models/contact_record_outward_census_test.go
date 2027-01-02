@@ -304,6 +304,12 @@ var outwardProjectionSites = []outwardSiteRow{
 		reason: "Audit undo/restore path; rebuilds photo media on the " +
 			"persisted card. No outward copy.",
 	},
+	{
+		file: "models/link_type_projection_bump.go", fn: "linkTypeDigests",
+		class: outwardSiteInternal,
+		reason: "Digests a contact's own online-service rows to decide whether " +
+			"a link type change must bump its revision; nothing leaves the instance.",
+	},
 }
 
 type outwardProjectionSite struct {

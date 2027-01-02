@@ -132,7 +132,9 @@ not attempted at all:
 
   Above the baseline, private Atom feed management (`FEEDS`, ADR 0030: `/feeds*`) first shipped in
   `v1.3.0`, so Settings > Integrations hides its Feeds row against an older server, and on the
-  on-device server, which serves no outbound feeds. Two capabilities first shipped in `v1.5.1`
+  on-device server, which serves no outbound feeds. The account time format (`TIME_FORMAT`, issue
+  #4442: `PATCH /users/time-format`) first shipped in `v1.5.0`, so Settings > Appearance hides
+  **Time format** against an older server and times follow the device. Two capabilities first shipped in `v1.5.1`
   (issue #2010). Explicit app-password scopes (`API_TOKEN_SCOPES`: `scopes` on `POST /api-tokens`)
   are floored because an older server ignores the unknown field and would mint a full-access token
   (issue #2887), so the app sends the legacy `scope` field there instead. The CardDAV/CalDAV

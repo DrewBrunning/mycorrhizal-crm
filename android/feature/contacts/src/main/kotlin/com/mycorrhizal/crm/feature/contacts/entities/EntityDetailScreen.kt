@@ -35,7 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -147,7 +151,11 @@ internal fun EntityDetailContent(
 
                 entity == null -> Column(Modifier.padding(16.dp)) {
                     state.error?.let {
-                        Text(it.localizedMessage(), color = MaterialTheme.colorScheme.error)
+                        Text(
+                            it.localizedMessage(),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+                        )
                     }
                     TextButton(
                         onClick = onRetry,
@@ -289,7 +297,8 @@ private fun BannerCard(
                     R.string.shared_entities_restore_failed
                 ) + " " + it.localizedMessage(),
                 color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
         OutlinedButton(
@@ -470,7 +479,7 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() }
     )
 }
 
@@ -650,7 +659,13 @@ internal fun EntityDeleteDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                error?.let { Text(it.localizedMessage(), color = MaterialTheme.colorScheme.error) }
+                error?.let {
+                    Text(
+                        it.localizedMessage(),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+                    )
+                }
             }
         },
         confirmButton = {

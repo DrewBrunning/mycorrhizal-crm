@@ -1,1 +1,0 @@
-- **API tokens keep up with your changes** ([#4194](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4194)): on Android, creating, rotating or revoking API tokens while the list is loading no longer loses the change, and only one new secret can be requested at a time.

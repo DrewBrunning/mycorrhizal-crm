@@ -1,1 +1,0 @@
-- **Android now says when an export includes private and secret items** ([#4429](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4429)): the data screen no longer says they are left out, and asks before saving an account bundle.

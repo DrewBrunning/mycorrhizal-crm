@@ -1,1 +1,0 @@
-- **Exported vCards link social profiles and chat handles** ([#3904](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3904)): real links are built from configured link types, and the export report lists any handle that could not be linked.

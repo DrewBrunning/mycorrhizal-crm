@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -84,10 +85,8 @@ import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.menuItemFocusRing
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import com.mycorrhizal.crm.ui.formatInstant
+import kotlinx.coroutines.launch
 
 /**
  * API token list/create/revoke/revoke-all/rotate (issue #413's Android
@@ -410,15 +409,13 @@ internal fun ApiTokenRow(
             Text(
                 text = stringResource(
                     R.string.settings_api_tokens_created,
-                    formatTokenTime(token.createdAt)
+                    formatInstant(token.createdAt)
                 ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val lastUsed = token.lastUsedAt?.let {
-                formatTokenTime(
-                    it
-                )
+                formatInstant(it)
             } ?: stringResource(R.string.settings_api_tokens_never_used)
             Text(
                 text = stringResource(R.string.settings_api_tokens_last_used, lastUsed),
@@ -429,7 +426,7 @@ internal fun ApiTokenRow(
                 Text(
                     text = stringResource(
                         R.string.settings_api_tokens_expires,
-                        formatTokenTime(expiresAt)
+                        formatInstant(expiresAt)
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -614,7 +611,8 @@ internal fun CreateApiTokenDialog(
                                             days
                                         ),
                                         style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 modifier = Modifier.focusRing()
@@ -643,7 +641,8 @@ internal fun CreateApiTokenDialog(
                                     Text(
                                         stringResource(presetLabelRes(option)),
                                         style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 modifier = Modifier.focusRing()
@@ -856,18 +855,4 @@ private fun copyText(context: Context, label: String, value: String, sensitive: 
         }
     }
     clipboard.setPrimaryClip(clip)
-}
-
-/**
- * Locale-aware date + time (mirroring web's formatDate → toLocaleString and
- * AuditScreen's formatAuditTime).
- */
-private fun formatTokenTime(iso: String?): String {
-    if (iso.isNullOrBlank()) return ""
-    return runCatching {
-        val instant = Instant.parse(iso)
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-            .withZone(ZoneId.systemDefault())
-            .format(instant)
-    }.getOrDefault(iso)
 }

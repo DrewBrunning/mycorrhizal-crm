@@ -1,1 +1,0 @@
-- **A slow sign-in can no longer sign you out or replace a newer sign-in** ([#4283](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4283)): the Android app now ignores a late profile reply from a sign-in that another one has since replaced.

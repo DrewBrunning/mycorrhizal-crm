@@ -1,1 +1,0 @@
-- **Changing two-factor sign-in no longer risks signing you out** ([#4171](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4171)): the Android app keeps the new session when an older, failed sign-in renewal finishes afterwards.

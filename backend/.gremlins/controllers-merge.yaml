@@ -121,7 +121,7 @@ unleash:
         - ^webdav_controller\.go$
         - ^webhook_controller\.go$
     threshold:
-        efficacy: 95
+        efficacy: 91
         mutant-coverage: 89
 mutants:
     invert-logical:

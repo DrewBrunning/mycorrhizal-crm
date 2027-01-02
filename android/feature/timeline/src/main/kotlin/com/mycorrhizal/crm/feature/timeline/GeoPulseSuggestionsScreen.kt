@@ -44,6 +44,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.GeoPulseStaySuggestion
 import com.mycorrhizal.crm.model.util.DateFieldMode
+import com.mycorrhizal.crm.model.util.DateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AppCard
@@ -93,6 +95,7 @@ fun GeoPulseSuggestionsContent(
         state.timezone
     ) { runCatching { ZoneId.of(state.timezone) }.getOrDefault(ZoneId.systemDefault()) }
     val unnamedPlace = stringResource(R.string.geopulse_unnamed_place)
+    val is24Hour = LocalIs24Hour.current
 
     Scaffold(
         topBar = {
@@ -217,7 +220,11 @@ fun GeoPulseSuggestionsContent(
                 key = { it.externalRef.ifBlank { it.stayId.toString() } }
             ) { stay ->
                 val place = stay.location.ifBlank { unnamedPlace }
-                val time = formatStayTime(stay.timestamp, zone)
+                val time = DateFormat.formatTime(
+                    parseStayInstant(stay.timestamp)?.toString(),
+                    is24Hour,
+                    zone
+                ).ifEmpty { stay.timestamp }
                 val area = listOf(
                     stay.city,
                     stay.country

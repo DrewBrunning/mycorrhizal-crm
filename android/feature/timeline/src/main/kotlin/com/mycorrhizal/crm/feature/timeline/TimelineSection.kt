@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
@@ -16,7 +15,6 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +31,7 @@ import com.mycorrhizal.crm.model.network.LifeEvent
 import com.mycorrhizal.crm.model.util.ActivityDateRange
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.activityTypeLabel
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -200,22 +199,6 @@ private fun TimelineRowBase(
     markdownTitle: Boolean = false
 ) {
     androidx.compose.material3.ListItem(
-        headlineContent = {
-            if (markdownTitle) {
-                MarkdownText(
-                    source = title,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
         supportingContent = {
             if (subtitle.isNotBlank()) {
                 Text(
@@ -231,7 +214,22 @@ private fun TimelineRowBase(
             .fillMaxWidth()
             .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
-    )
+    ) {
+        if (markdownTitle) {
+            MarkdownText(
+                source = title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }
 
 @Composable
@@ -286,9 +284,8 @@ private fun TimelineReminderRow(
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!completed) {
-                    androidx.compose.material3.IconButton(
-                        onClick = onComplete,
-                        modifier = Modifier.focusRing(CircleShape)
+                    AccessibleIconButton(
+                        onClick = onComplete
                     ) {
                         Icon(
                             Icons.Outlined.CalendarToday,
@@ -316,7 +313,7 @@ private fun TimelineCompletionRow(message: String, onUndo: () -> Unit) {
         subtitle = message,
         onClick = {},
         trailing = {
-            IconButton(onClick = onUndo, modifier = Modifier.focusRing(shape = CircleShape)) {
+            AccessibleIconButton(onClick = onUndo) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(R.string.cd_undo_completion),

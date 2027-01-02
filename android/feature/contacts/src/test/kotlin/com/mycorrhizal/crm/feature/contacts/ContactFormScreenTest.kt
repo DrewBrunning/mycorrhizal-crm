@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.DEFAULT_ENABLED_CONTACT_FIELDS
@@ -47,6 +50,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+// Text fields scroll too, so the form is the scrollable node that is not one of them.
+private val formScroll =
+    hasScrollAction() and SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -241,7 +248,7 @@ class ContactFormScreenTest {
     @Config(qualifiers = "w360dp-h800dp")
     fun `save button is displayed without scrolling and stays displayed at the top and bottom of the form`() {
         setContent()
-        val form = composeTestRule.onNode(hasScrollAction())
+        val form = composeTestRule.onNode(formScroll)
 
         composeTestRule.onNodeWithText("Create contact").assertIsDisplayed()
 
@@ -749,5 +756,40 @@ class ContactFormScreenTest {
             listOf(OnlineService(service = "Instagram", user = "alice")),
             social
         )
+    }
+
+    // Issue #4601: a fixed 32dp height was under the target and clipped at large fonts.
+    @Test
+    fun `the add-circle chip is at least 48dp tall`() {
+        setContent(
+            state = ContactFormState(
+                allCircles = listOf(Circle(id = "c1", name = "pals"))
+            )
+        )
+        composeTestRule.onNodeWithText("Select circle…")
+            .performScrollTo()
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    // Issue #4599: the kind field's dropdown button has a name of its own.
+    @Test
+    fun `the contact kind dropdown button is named`() {
+        setContent()
+        composeTestRule.onNodeWithContentDescription("Choose kind").performScrollTo()
+            .assertHasClickAction()
+    }
+
+    // Issue #4599: an applied circle is a "remove" button, not a checked toggle.
+    @Test
+    fun `an applied circle chip is a named remove button and not a toggle`() {
+        var toggled: String? = null
+        setContent(
+            state = ContactFormState(circles = listOf("friends")),
+            onCircleToggle = { toggled = it }
+        )
+        composeTestRule.onNodeWithContentDescription("Remove friends").performScrollTo()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+            .performClick()
+        assertEquals("friends", toggled)
     }
 }

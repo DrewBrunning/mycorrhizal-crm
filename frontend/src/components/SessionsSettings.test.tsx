@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import { logoutAndRedirect } from '../auth';
 import { SnackbarProvider } from '../context/SnackbarContext';
@@ -40,7 +42,7 @@ function mockFetchByUrl(
       for (const [pattern, respond] of Object.entries(handlers)) {
         const [pMethod, pUrl] = pattern.includes(' ') ? pattern.split(' ') : ['', pattern];
         if (url.includes(pUrl) && (!pMethod || pMethod === method)) {
-          const result = respond(method, init);
+          const result = await respond(method, init);
           const body =
             result && typeof result === 'object' && 'body' in result ? result.body : result;
           const ok = result && typeof result === 'object' && 'ok' in result ? !!result.ok : true;
@@ -522,17 +524,31 @@ const laptopSession = {
 
 function mockSessionServer(
   initial: (typeof phoneSession)[],
-  { fail = false, enrolled = false } = {},
+  {
+    fail = false,
+    enrolled = false,
+    gate,
+    grantsGate,
+  }: {
+    fail?: boolean;
+    enrolled?: boolean;
+    gate?: Promise<void>;
+    grantsGate?: Promise<void>;
+  } = {},
 ) {
   let sessions = [...initial];
-  const revoke = (keep: (s: typeof phoneSession) => boolean) => () => {
+  const revoke = (keep: (s: typeof phoneSession) => boolean) => async () => {
+    await gate;
     if (fail) return { ok: false, body: { error: 'nope' } };
     const before = sessions.length;
     sessions = sessions.filter(keep);
     return { message: 'ok', revoked: before - sessions.length };
   };
   mockFetchByUrl({
-    'GET /auth/device/grants': () => (enrolled ? oneGrant : { device_grants: [] }),
+    'GET /auth/device/grants': async () => {
+      await grantsGate;
+      return enrolled ? oneGrant : { device_grants: [] };
+    },
     ...Object.fromEntries(
       initial.map((s) => [`DELETE /sessions/${s.id}`, revoke((x) => x.id !== s.id)]),
     ),
@@ -609,17 +625,45 @@ test.each([
   ['row revoke', () => rowButton(phoneSession.ip)],
   ['log out others', () => screen.getByRole('button', { name: 'Log out all other devices' })],
 ])('a failed %s keeps focus on its button', async (_name, target) => {
+  let respond = () => {};
+  const gate = new Promise<void>((resolve) => {
+    respond = resolve;
+  });
   mockSessionServer([currentSession, phoneSession, tabletSession], {
     fail: true,
+    gate,
   });
   renderCard();
   await screen.findByText(phoneSession.ip);
 
   press(target());
+  // A disabled button cannot hold focus; wait for that before failing (#4511).
+  await waitFor(() => expect(document.body).toHaveFocus());
+  respond();
 
   await screen.findByRole('alert');
   await waitFor(() => expect(target()).toBeEnabled());
   expect(target()).toHaveFocus();
+});
+
+test('a failed revoke confirmed through the warning returns focus to the row button', async () => {
+  let respond = () => {};
+  const gate = new Promise<void>((resolve) => {
+    respond = resolve;
+  });
+  mockSessionServer([currentSession, phoneSession], { enrolled: true, fail: true, gate });
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  press(rowButton(phoneSession.ip));
+  const dialog = await screen.findByRole('dialog');
+  press(within(dialog).getByRole('button', { name: 'Revoke' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(document.body).toHaveFocus());
+  respond();
+
+  await screen.findByRole('alert');
+  await waitFor(() => expect(rowButton(phoneSession.ip)).toHaveFocus());
 });
 
 // The current session's "Sign out" is not where focus belongs.
@@ -652,4 +696,20 @@ test('a revoke whose refetch fails moves focus to the heading', async () => {
   await screen.findByRole('alert', { name: '' });
   await waitFor(() => expect(screen.queryByText(phoneSession.ip)).not.toBeInTheDocument());
   await waitFor(() => expect(sectionHeading()).toHaveFocus());
+});
+
+test('cancelling the biometric warning returns focus to the row button', async () => {
+  const check = deferred<void>();
+  mockSessionServer([currentSession, phoneSession], { enrolled: true, grantsGate: check.promise });
+  renderCard();
+  await screen.findByText(phoneSession.ip);
+
+  // The button is disabled while the enrolled devices are checked.
+  await pressAndLoseFocus(rowButton(phoneSession.ip));
+  check.resolve();
+  const dialog = await screen.findByRole('dialog');
+  press(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(rowButton(phoneSession.ip)).toHaveFocus());
 });

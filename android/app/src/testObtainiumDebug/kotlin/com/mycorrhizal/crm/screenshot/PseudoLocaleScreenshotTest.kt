@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
+import java.util.TimeZone
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +45,19 @@ class PseudoLocaleScreenshotTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private lateinit var originalZone: TimeZone
+
+    @Before
+    fun pinTimeZone() {
+        originalZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun restoreTimeZone() {
+        TimeZone.setDefault(originalZone)
+    }
+
     @Test
     fun login() = capture("Login_pseudo.png") { PseudoLoginScreen() }
 
@@ -53,6 +69,37 @@ class PseudoLocaleScreenshotTest {
 
     @Test
     fun settings() = capture("Settings_pseudo.png") { PseudoSettingsScreen() }
+
+    @Test
+    fun cardDavSyncScope() =
+        capture("CardDavSyncScope_pseudo.png") { PseudoCardDavSyncScopeScreen() }
+
+    @Test
+    fun contactSync() = capture("ContactSync_pseudo.png") { PseudoContactSyncScreen() }
+
+    @Test
+    fun feeds() = capture("Feeds_pseudo.png") { PseudoFeedsScreen() }
+
+    @Test
+    fun systemStatus() = capture("SystemStatus_pseudo.png") { PseudoSystemStatusScreen() }
+
+    @Test
+    fun birthdayFilter() = capture("BirthdayFilter_pseudo.png") { PseudoBirthdayFilterScreen() }
+
+    @Test
+    fun deleteAccount() = capture("DeleteAccount_pseudo.png") { PseudoDeleteAccountScreen() }
+
+    @Test
+    fun sessions() = capture("Sessions_pseudo.png") { PseudoSessionsScreen() }
+
+    @Test
+    fun deviceGrants() = capture("DeviceGrants_pseudo.png") { PseudoDeviceGrantsScreen() }
+
+    @Test
+    fun selfContact() = capture("SelfContact_pseudo.png") { PseudoSelfContactScreen() }
+
+    @Test
+    fun data() = capture("Data_pseudo.png") { PseudoDataScreen() }
 
     private fun capture(goldenName: String, content: @Composable () -> Unit) {
         // Before setContent: Compose reads the font scale when it composes.

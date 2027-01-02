@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -19,7 +18,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -317,14 +315,14 @@ private fun DateFieldActions(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (showClear) {
-            IconButton(onClick = onClear, modifier = Modifier.focusRing(shape = CircleShape)) {
+            AccessibleIconButton(onClick = onClear) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = stringResource(R.string.date_field_clear_date)
                 )
             }
         }
-        IconButton(
+        AccessibleIconButton(
             onClick = onOpenPicker,
             modifier = (
                 if (pickerTag != null) {
@@ -334,7 +332,7 @@ private fun DateFieldActions(
                 } else {
                     Modifier
                 }
-                ).focusRing(shape = CircleShape)
+                )
         ) {
             Icon(
                 imageVector = Icons.Outlined.CalendarToday,
@@ -566,9 +564,9 @@ private fun DatePickerHeader(headline: String, typing: Boolean, onToggle: () -> 
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.weight(1f)
         )
-        IconButton(
+        AccessibleIconButton(
             onClick = onToggle,
-            modifier = Modifier.testTag("date-picker-mode-toggle").focusRing(shape = CircleShape)
+            modifier = Modifier.testTag("date-picker-mode-toggle")
         ) {
             Icon(
                 imageVector = if (typing) Icons.Outlined.CalendarToday else Icons.Outlined.Edit,

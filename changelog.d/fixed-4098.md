@@ -1,1 +1,0 @@
-- **Failed scheduled jobs are now reported as failed** ([#4098](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4098)): job health and retries can see a run that could not do its work, while a partly sent cadence reminder is not sent twice.

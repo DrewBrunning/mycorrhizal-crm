@@ -4,7 +4,8 @@
 # What each case pins: an ancestor with later changes lists exactly those paths,
 # an unchanged ancestor lists none, a commit from a diverged branch or one the
 # checkout has never seen is a NON-ancestor (so the attestation fails closed),
-# and a bad release commit / no arguments is a usage error.
+# a bad release commit / no arguments is a usage error, and a changed-path list
+# larger than one command-line argument may be is still reported (issue #4609).
 
 set -u
 
@@ -98,6 +99,22 @@ bash "$SCRIPT" >/dev/null 2>&1
 check "no arguments is a usage error (exit 2)" "$([ $? -eq 2 ] && echo 1 || echo 0)"
 bash "$SCRIPT" "$ghost" "$c1" >/dev/null 2>&1
 check "unknown release commit is a usage error (exit 2)" "$([ $? -eq 2 ] && echo 1 || echo 0)"
+
+# 8. a release-sized diff: Linux caps ONE argument at 128 KiB, so the path list
+# must never travel on a command line (issue #4609)
+git checkout -q -b large "$c2"
+mkdir -p large
+pad="$(printf 'x%.0s' {1..180})"
+for i in $(seq 1 1000); do : > "large/${pad}-${i}"; done
+git add -A && git commit -q -m large
+large="$(git rev-parse HEAD)"
+out="$(bash "$SCRIPT" "$large" "$c2" "$c1")"
+status=$?
+ok=1
+[ "$status" -eq 0 ] || ok=0
+[ "$(printf '%s' "$out" | jq -r --arg s "$c2" '.[$s].changed | length')" = 1000 ] || ok=0
+[ "$(printf '%s' "$out" | jq -r --arg s "$c1" '.[$s].changed | length')" = 1002 ] || ok=0
+check "a changed-path list over the per-argument limit is reported" "$ok" "status=$status"
 
 echo
 echo "passed=$pass failed=$fail"

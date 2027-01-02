@@ -1,1 +1,0 @@
-- **Creating an API token on Android matches the web** ([#4432](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4432)): CardDAV/CalDAV tokens can be set to never expire, the new token is shown with your username and server addresses, copying it hides it from the clipboard preview, only **Done, I saved it** closes it, and a failed save keeps what you typed.

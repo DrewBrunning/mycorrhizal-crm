@@ -1,1 +1,0 @@
-- **Notes and activities are kept without a connection** ([#4328](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4328)): notes and activities on Android are kept and sent later when there is no connection.

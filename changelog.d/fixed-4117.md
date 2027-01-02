@@ -1,1 +1,0 @@
-- **Web circle and tag migration no longer stops after one action** ([#4117](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4117)): you can create entities then add members, go back without losing edits, or finish back at circles.

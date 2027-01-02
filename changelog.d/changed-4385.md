@@ -1,1 +1,0 @@
-- **Consistent capitalisation** ([#4385](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4385)): page and screen titles now use Title Case in English, and headings, labels and buttons use sentence case.

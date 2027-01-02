@@ -43,9 +43,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -226,10 +226,10 @@ private fun FormsSection() {
                 )
             )
         }
-        var slider by remember { mutableFloatStateOf(0.4f) }
+        val slider = rememberSliderState(value = 0.4f)
         Slider(
-            value = slider,
-            onValueChange = { slider = it },
+            state = slider,
+            onValueChange = { slider.value = it },
             modifier = Modifier.semantics { contentDescription = "Slider sample" }.focusRing()
         )
     }
@@ -282,14 +282,12 @@ private fun ListsSection() {
         SectionTitle("Lists")
         Column {
             ListItem(
-                headlineContent = { Text("Alice Johnson") },
                 supportingContent = { Text("alice@example.com") }
-            )
+            ) { Text("Alice Johnson") }
             HorizontalDivider()
             ListItem(
-                headlineContent = { Text("Bob Smith") },
                 supportingContent = { Text("bob@example.com") }
-            )
+            ) { Text("Bob Smith") }
         }
     }
 }

@@ -1,1 +1,0 @@
-- **vCard import no longer suggests retired or non-contact fields** ([#4096](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4096)): the wizard now offers only active contact fields, so its suggested mapping no longer fails when submitted.

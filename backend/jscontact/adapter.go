@@ -949,7 +949,7 @@ func splicePointer(node any, segs []string, val json.RawMessage) {
 	if len(segs) == 0 {
 		return
 	}
-	seg := jsonPointerUnescape(segs[0])
+	seg := jsonPointerUnescape(segs[0]) //nolint:gosec // G602 false positive: len(segs) is checked above
 	switch n := node.(type) {
 	case map[string]any:
 		if len(segs) == 1 {
@@ -967,7 +967,7 @@ func splicePointer(node any, segs []string, val json.RawMessage) {
 		if !ok {
 			return
 		}
-		splicePointer(child, segs[1:], val)
+		splicePointer(child, segs[1:], val) //nolint:gosec // G602 false positive: len(segs) > 1 here
 	case []any:
 		idx, err := strconv.Atoi(seg)
 		if err != nil || idx < 0 || idx >= len(n) {
@@ -980,7 +980,7 @@ func splicePointer(node any, segs []string, val json.RawMessage) {
 			// ".../components/2"). Nothing to do.
 			return
 		}
-		splicePointer(n[idx], segs[1:], val)
+		splicePointer(n[idx], segs[1:], val) //nolint:gosec // G602 false positive: len(segs) > 1 here
 	default:
 		// Scalar or nil: cannot descend further; leave un-spliced.
 	}

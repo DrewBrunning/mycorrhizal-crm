@@ -55,6 +55,9 @@ test.describe('Occasions', () => {
       await dialog.getByLabel('Label *').fill(label);
       await dialog.getByRole('combobox', { name: 'Month' }).click();
       await page.getByRole('option', { name: MONTHS[soon.getMonth()], exact: true }).click();
+      // Let the month menu finish closing: Firefox once lost the next click
+      // and the day list never opened (#4529).
+      await expect(page.getByRole('listbox')).toBeHidden();
       await dialog.getByRole('combobox', { name: 'Day' }).click();
       await page.getByRole('option', { name: String(soon.getDate()), exact: true }).click();
       await dialog.getByRole('button', { name: 'Save' }).click();

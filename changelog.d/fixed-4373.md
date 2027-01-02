@@ -1,1 +1,0 @@
-- **Merge notes no longer show private or secret values** ([#4373](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4373)): protected custom fields, personal info and addresses are no longer written out. Older notes are unchanged, so check merge notes made while you had secret fields.

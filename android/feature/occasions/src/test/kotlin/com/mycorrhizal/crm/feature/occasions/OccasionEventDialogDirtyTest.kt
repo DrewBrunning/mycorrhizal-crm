@@ -1,7 +1,11 @@
 package com.mycorrhizal.crm.feature.occasions
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -64,5 +68,18 @@ class OccasionEventDialogDirtyTest {
         composeTestRule.onNodeWithText("Cancel").performClick()
         composeTestRule.onNodeWithText("Discard").performClick()
         assertTrue(dismissed)
+    }
+
+    // Issue #4603: the dialog's validation error is announced.
+    @Test
+    fun `a validation error is an assertive live region`() {
+        setContent()
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.onAllNodes(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.LiveRegion,
+                LiveRegionMode.Assertive
+            )
+        ).onFirst().assertExists()
     }
 }

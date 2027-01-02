@@ -1,1 +1,0 @@
-- **Current activity search results on Android** ([#4191](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4191)): a slow earlier search no longer replaces the results of your newer one.

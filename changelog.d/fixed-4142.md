@@ -1,1 +1,0 @@
-- **Network graph circle filtering and circle nodes work with real circles** ([#4142](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4142)): selecting a circle keeps its contacts visible, and enabling circles now draws circle nodes.

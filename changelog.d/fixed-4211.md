@@ -1,1 +1,0 @@
-- **Leaving an Android bundle restore no longer interrupts it** ([#4211](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4211)): a restore you confirmed carries on if you leave the screen, and one you abandon before confirming is discarded from the server.

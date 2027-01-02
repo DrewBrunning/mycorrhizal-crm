@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,14 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,11 +38,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -56,13 +56,16 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
-import com.mycorrhizal.crm.ui.components.FocusRingControl
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.RowAction
+import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.formatInstant
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -104,11 +107,11 @@ fun CalendarSyncScreen(onBack: () -> Unit, viewModel: CalendarSyncViewModel = hi
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CalendarSyncContent(
+fun CalendarSyncContent(
     state: CalendarSyncUiState,
-    onBack: () -> Unit,
-    onSync: (CalendarSubscription) -> Unit,
-    onDelete: (CalendarSubscription) -> Unit,
+    onBack: () -> Unit = {},
+    onSync: (CalendarSubscription) -> Unit = {},
+    onDelete: (CalendarSubscription) -> Unit = {},
     onRefresh: () -> Unit = {},
     onOpenCalendarEditor: (CalendarSubscription?) -> Unit = {},
     onCloseCalendarEditor: () -> Unit = {},
@@ -260,7 +263,7 @@ internal fun CalendarSyncContent(
                                 Text(
                                     text = stringResource(R.string.settings_contact_sync_title),
                                     style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).semantics { heading() }
                                 )
                                 TextButton(
                                     onClick = { onOpenContactEditor(null) },
@@ -441,12 +444,18 @@ internal fun CalendarSubscriptionRow(
                     )
                 }
             }
+            // Two lines, so a long URL never hides when it last synced (#4602).
             Text(
-                text = "${calendar.url} — ${lastSyncedLine(calendar.lastSyncedAt)}",
+                text = calendar.url,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = lastSyncedLine(calendar.lastSyncedAt),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             SyncHealthSection(
                 consecutiveFailures = calendar.consecutiveFailures,
@@ -460,39 +469,28 @@ internal fun CalendarSubscriptionRow(
                 includeArchived = false
             )
         }
-        AccessibleIconButton(onClick = onSync, enabled = !syncing && !deleting) {
-            if (syncing) {
-                CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
-            } else {
-                // #205-equivalent: the row-action label carries the calendar
-                // name so TalkBack doesn't read a bare "Sync now" on every row.
-                Icon(
-                    Icons.Outlined.Sync,
-                    contentDescription = stringResource(
-                        R.string.settings_calendar_sync_sync_now_named,
-                        calendar.name
-                    )
-                )
-            }
-        }
-        AccessibleIconButton(onClick = onEdit, enabled = !deleting) {
-            Icon(
-                Icons.Outlined.Edit,
-                contentDescription = stringResource(
-                    R.string.settings_calendar_sync_edit_named,
-                    calendar.name
+        // The same menu as the contact rows below: three inline buttons squeezed the URL (#4602).
+        RowOverflowMenu(
+            rowName = calendar.name,
+            actions = listOf(
+                RowAction(
+                    label = stringResource(R.string.action_edit),
+                    onClick = onEdit,
+                    enabled = !deleting
+                ),
+                RowAction(
+                    label = stringResource(R.string.settings_contact_sync_sync_now),
+                    onClick = onSync,
+                    enabled = !syncing && !deleting
+                ),
+                RowAction(
+                    label = stringResource(R.string.action_delete),
+                    onClick = onDelete,
+                    destructive = true,
+                    enabled = !deleting
                 )
             )
-        }
-        AccessibleIconButton(onClick = onDelete, enabled = !deleting) {
-            Icon(
-                Icons.Outlined.Delete,
-                contentDescription = stringResource(
-                    R.string.settings_calendar_sync_delete_named,
-                    calendar.name
-                )
-            )
-        }
+        )
     }
 }
 
@@ -536,12 +534,12 @@ internal fun SyncHealthSection(
             return
         }
         if (consecutiveFailures > 0) {
-            val since = incidentFirstFailureAt?.let { formatSyncTime(it) }
+            val since = incidentFirstFailureAt?.let { formatInstant(it) }
                 ?: stringResource(R.string.settings_calendar_sync_never_synced)
             val lastGood = lastSuccessAt?.let {
                 stringResource(
                     R.string.settings_sync_health_last_success,
-                    formatSyncTime(it)
+                    formatInstant(it)
                 )
             }
                 ?: stringResource(R.string.settings_sync_health_never_succeeded)
@@ -589,7 +587,7 @@ internal fun SyncHealthSection(
 internal fun lastSyncedLine(lastSyncedAt: String?): String = lastSyncedAt?.let {
     stringResource(
         R.string.settings_calendar_sync_last_synced,
-        formatSyncTime(it)
+        formatInstant(it)
     )
 }
     ?: stringResource(R.string.settings_calendar_sync_never_synced)
@@ -636,17 +634,6 @@ private fun daysSince(iso: String?): Int? {
     return runCatching {
         maxOf(0L, Duration.between(Instant.parse(iso), Instant.now()).toDays()).toInt()
     }.getOrNull()
-}
-
-/** Locale-aware date + time, mirroring [ApiTokensScreen]'s `formatTokenTime`. */
-private fun formatSyncTime(iso: String?): String {
-    if (iso.isNullOrBlank()) return ""
-    return runCatching {
-        val instant = Instant.parse(iso)
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-            .withZone(ZoneId.systemDefault())
-            .format(instant)
-    }.getOrDefault(iso)
 }
 
 /** Locale-aware date only, used by the staleness line (web's toLocaleDateString). */
@@ -746,7 +733,7 @@ internal fun CalendarEditorDialog(
                     },
                     label = { Text(stringResource(R.string.settings_calendar_sync_password)) },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    secure = true,
                     supportingText = if (hasPassword || passwordLost) {
                         {
                             Column {
@@ -794,13 +781,22 @@ internal fun CalendarEditorDialog(
                     )
                 }
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .focusRing(placement = FocusRingPlacement.Row)
+                        .toggleable(
+                            value = draft.syncEnabled,
+                            role = Role.Switch,
+                            onValueChange = { draft.syncEnabled = it }
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Switch(
                         checked = draft.syncEnabled,
-                        onCheckedChange = { draft.syncEnabled = it },
-                        modifier = Modifier.focusRing(FocusRingControl.SWITCH)
+                        onCheckedChange = null,
+                        modifier = Modifier.focusRing()
                     )
                     Text(stringResource(R.string.settings_calendar_sync_auto_sync))
                 }

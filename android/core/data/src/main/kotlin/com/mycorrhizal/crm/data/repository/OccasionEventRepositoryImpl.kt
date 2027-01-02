@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.local.CacheScopes
 import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.data.local.CacheSurfaces
+import com.mycorrhizal.crm.data.local.CacheWriteOrder
 import com.mycorrhizal.crm.data.local.CachedOccasionEvent
 import com.mycorrhizal.crm.data.local.CachedOccasionEventAttendee
 import com.mycorrhizal.crm.data.local.CachedOccasionEventDao
@@ -42,6 +43,8 @@ class OccasionEventRepositoryImpl @Inject constructor(
     private val guard: CacheSessionGuard
 ) : OccasionEventRepository {
 
+    private val order = CacheWriteOrder<String>()
+
     /** Test/simple construction: fail-open capabilities and the system clock. */
     constructor(apiClient: ApiClient, dao: CachedOccasionEventDao) : this(
         apiClient,
@@ -58,6 +61,7 @@ class OccasionEventRepositoryImpl @Inject constructor(
 
     override suspend fun list(): Result<List<OccasionEvent>> {
         val epoch = guard.epoch()
+        val ticket = order.ticket()
         val includesAttendees = attendeesSupported()
         val fetched = mutableListOf<OccasionEvent>()
         val cursors = mutableSetOf<String>()
@@ -83,7 +87,8 @@ class OccasionEventRepositoryImpl @Inject constructor(
 
         val events = fetched.distinctBy { it.id }
         guard.writeIfCurrent(epoch) {
-            cacheList(events.filterNot { it.deleted }, complete = failure == null)
+            if (!order.claimList(CacheScopes.ALL, ticket)) return@writeIfCurrent
+            cacheList(events.filterNot { it.deleted }, failure == null, order.newerThan(ticket))
             if (failure == null) {
                 dao.recordSuccess(
                     CacheSurfaces.OCCASION_EVENTS,
@@ -118,7 +123,12 @@ class OccasionEventRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun cacheList(live: List<OccasionEvent>, complete: Boolean) {
+    private suspend fun cacheList(
+        listed: List<OccasionEvent>,
+        complete: Boolean,
+        newer: Set<String>
+    ) {
+        val live = listed.filterNot { it.id in newer }
         if (live.isEmpty() && !complete) return
         // Keyed off the response, not the request: a server that ignores `include` sends no key.
         val rosters = live.mapNotNull { event ->
@@ -128,7 +138,8 @@ class OccasionEventRepositoryImpl @Inject constructor(
             live.map { it.toCached() },
             rosters,
             Instant.now(clock).toString(),
-            complete
+            complete,
+            newer
         )
     }
 
@@ -140,6 +151,7 @@ class OccasionEventRepositoryImpl @Inject constructor(
             // The detail always carries the roster, whatever the server's list supports.
             detail.occasionEvent?.let { event ->
                 guard.writeIfCurrent(epoch) {
+                    order.wrote(id)
                     dao.replaceEventWithAttendees(
                         event.toCached(),
                         detail.attendees.map { it.toCached(id) },
@@ -193,21 +205,26 @@ class OccasionEventRepositoryImpl @Inject constructor(
     override suspend fun create(input: OccasionEventInput): Result<OccasionEvent> {
         val epoch = guard.epoch()
         val result = apiClient.createOccasionEvent(input)
-        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
+        result.getOrNull()?.let { mirror(it, epoch) }
         return result
     }
 
     override suspend fun update(id: String, input: OccasionEventInput): Result<OccasionEvent> {
         val epoch = guard.epoch()
         val result = apiClient.updateOccasionEvent(id, input)
-        result.getOrNull()?.let { guard.writeIfCurrent(epoch) { dao.upsert(it.toCached()) } }
+        result.getOrNull()?.let { mirror(it, epoch) }
         return result
     }
 
     override suspend fun delete(id: String): Result<Unit> {
         val epoch = guard.epoch()
         val result = apiClient.deleteOccasionEvent(id)
-        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteById(id) }
+        if (result.isSuccess) {
+            guard.writeIfCurrent(epoch) {
+                order.wrote(id)
+                dao.deleteById(id)
+            }
+        }
         return result
     }
 
@@ -220,7 +237,12 @@ class OccasionEventRepositoryImpl @Inject constructor(
         val epoch = guard.epoch()
         val result = apiClient.addOccasionEventAttendee(eventId, input)
         // The response has no contact name, so the row cannot be mirrored.
-        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.markRosterUnknown(eventId) }
+        if (result.isSuccess) {
+            guard.writeIfCurrent(epoch) {
+                order.wrote(eventId)
+                dao.markRosterUnknown(eventId)
+            }
+        }
         return result
     }
 
@@ -232,7 +254,10 @@ class OccasionEventRepositoryImpl @Inject constructor(
         val epoch = guard.epoch()
         val result = apiClient.updateOccasionEventAttendee(eventId, vcardUid, rsvp)
         if (result.isSuccess) {
-            guard.writeIfCurrent(epoch) { dao.updateRsvp(eventId, vcardUid, rsvp) }
+            guard.writeIfCurrent(epoch) {
+                order.wrote(eventId)
+                dao.updateRsvp(eventId, vcardUid, rsvp)
+            }
         }
         return result
     }
@@ -240,7 +265,12 @@ class OccasionEventRepositoryImpl @Inject constructor(
     override suspend fun removeAttendee(eventId: String, vcardUid: String): Result<Unit> {
         val epoch = guard.epoch()
         val result = apiClient.removeOccasionEventAttendee(eventId, vcardUid)
-        if (result.isSuccess) guard.writeIfCurrent(epoch) { dao.deleteAttendee(eventId, vcardUid) }
+        if (result.isSuccess) {
+            guard.writeIfCurrent(epoch) {
+                order.wrote(eventId)
+                dao.deleteAttendee(eventId, vcardUid)
+            }
+        }
         return result
     }
 
@@ -249,6 +279,13 @@ class OccasionEventRepositoryImpl @Inject constructor(
         eventId: String?
     ): Result<List<InviteeSuggestion>> =
         apiClient.suggestInvitees(circleIds, eventId).map { it.suggestions }
+
+    private suspend fun mirror(event: OccasionEvent, epoch: Long) {
+        guard.writeIfCurrent(epoch) {
+            order.wrote(event.id)
+            dao.upsert(event.toCached())
+        }
+    }
 
     private suspend fun recordAttempt(result: String) {
         dao.recordAttempt(

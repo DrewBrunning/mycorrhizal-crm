@@ -1,9 +1,13 @@
 package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.theme.DefaultTheme
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
@@ -153,5 +157,16 @@ class HealthScoreBadgeTest {
         for (band in bandColors) {
             assertNotEquals(deceased, band)
         }
+    }
+
+    // Issue #4601.
+    @Test
+    fun `the clickable badge is at least a 48dp target`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme { HealthScoreBadge(score = 7, band = "moss", onClick = {}) }
+        }
+        composeTestRule.onNodeWithTag("health-score-badge")
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
     }
 }

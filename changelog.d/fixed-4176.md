@@ -1,1 +1,0 @@
-- **A failed upgrade of the Android offline copy to encrypted storage keeps the original** ([#4176](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4176)): if encryption stops part-way, for example on a full disk, the half-written file is deleted instead of replacing your saved data and unsent items.

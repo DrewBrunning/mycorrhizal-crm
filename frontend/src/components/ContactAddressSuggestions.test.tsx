@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { deferred } from '../testSupport/dialogDismiss';
+import { pressAndLoseFocus } from '../testSupport/focus';
 import '../i18n/config';
 import type { ContactAddressSuggestion } from '../api/dataSuggestions';
 import ContactAddressSuggestions from './ContactAddressSuggestions';
@@ -270,4 +272,19 @@ test('a failed apply does not move focus when the list changes later (#4441)', a
   rerender(list([second, third]));
   expect(await screen.findByText('Dana Drake')).toBeInTheDocument();
   expect(screen.getByText('elsewhere')).toHaveFocus();
+});
+
+test('a failed apply returns focus to its button', async () => {
+  const gate = deferred<never>();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => gate.promise),
+  );
+  render(<ContactAddressSuggestions suggestions={[suggestion]} loading={false} />);
+  const button = await screen.findByRole('button', { name: 'Apply' });
+
+  await pressAndLoseFocus(button);
+  gate.reject(new Error('nope'));
+
+  await waitFor(() => expect(button).toHaveFocus());
 });

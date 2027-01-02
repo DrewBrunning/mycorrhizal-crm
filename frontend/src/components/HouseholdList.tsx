@@ -29,6 +29,7 @@ import {
   type HouseholdMember,
   type HouseholdRole,
 } from '../api/households';
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
 import { handleFetchError } from '../utils/errorHandler';
 
 interface ContactBrief {
@@ -158,6 +159,7 @@ export default function HouseholdList({
   onRoleChange,
 }: HouseholdListProps) {
   const { t } = useTranslation();
+  const refocus = useRefocusAfterFailure(suggestPendingId);
   const [addOpenFor, setAddOpenFor] = useState<string | null>(null);
   const [newMemberRole, setNewMemberRole] = useState<HouseholdRole>('adult');
 
@@ -252,7 +254,10 @@ export default function HouseholdList({
                       size="small"
                       color="primary"
                       disabled={isSuggestPending || householdMembers.length < 2}
-                      onClick={() => onSuggest(household)}
+                      onClick={(e) => {
+                        refocus(e.currentTarget);
+                        onSuggest(household);
+                      }}
                       aria-label={t('household.suggestRelationships')}
                     >
                       {isSuggestPending ? (

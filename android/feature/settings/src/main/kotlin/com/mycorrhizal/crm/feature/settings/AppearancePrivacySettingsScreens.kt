@@ -25,9 +25,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.data.repository.AppLocale
+import com.mycorrhizal.crm.domain.compat.ServerCapabilities
+import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.model.util.TimeFormatPreference
+import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.fingerprintOffIcon
@@ -69,6 +73,12 @@ fun AppearanceSettingsScreen(
             languageInUse = AppLocale.languageTag ?: LANGUAGE_SYSTEM,
             onLanguageChange = viewModel::updateLanguage,
             onDateFormatChange = viewModel::updateDateFormat,
+            // Issue #4442: a server before v1.5.0 has no time format to read or save.
+            timeFormatSupported = ServerCapabilities.isSupported(
+                LocalServerVersion.current,
+                ServerFeature.TIME_FORMAT
+            ),
+            onTimeFormatChange = viewModel::updateTimeFormat,
             onThemeChange = viewModel::setThemePreference,
             onThemeIdChange = viewModel::setThemeId,
             modifier = padding
@@ -84,6 +94,8 @@ fun AppearanceSettingsContent(
     languageInUse: String = state.session.language.orEmpty(),
     onLanguageChange: (String) -> Unit = {},
     onDateFormatChange: (String) -> Unit = {},
+    timeFormatSupported: Boolean = true,
+    onTimeFormatChange: (String) -> Unit = {},
     onThemeChange: (String) -> Unit = {},
     onThemeIdChange: (String) -> Unit = {}
 ) {
@@ -108,6 +120,15 @@ fun AppearanceSettingsContent(
             optionLabel = { fmt -> dateFormatName(fmt) },
             onSelect = onDateFormatChange
         )
+        if (timeFormatSupported) {
+            SettingsDropdown(
+                label = stringResource(R.string.settings_time_format),
+                value = timeFormatToken(state.session.timeFormat),
+                options = listOf(TIME_FORMAT_AUTO, TIME_FORMAT_12H, TIME_FORMAT_24H),
+                optionLabel = { token -> timeFormatName(token) },
+                onSelect = onTimeFormatChange
+            )
+        }
         SettingsDropdown(
             label = stringResource(R.string.settings_theme),
             value = state.themePreference,
@@ -141,11 +162,12 @@ fun AppearanceSettingsContent(
 fun PrivacySettingsScreen(
     onBack: () -> Unit,
     onDeviceGrants: () -> Unit = {},
+    onAssistantActivity: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val gating = rememberSettingsGating()
+    val gating = rememberSettingsGating(state.session.isApiToken)
     SettingsScaffold(
         title = stringResource(R.string.settings_group_privacy),
         onBack = onBack
@@ -169,6 +191,7 @@ fun PrivacySettingsScreen(
             onCancelBiometricReauth = viewModel::cancelBiometricReauth,
             showDeviceGrants = gating.deviceGrantSignInSupported,
             onDeviceGrants = onDeviceGrants,
+            onAssistantActivity = onAssistantActivity,
             modifier = padding
         )
     }
@@ -186,7 +209,8 @@ fun PrivacySettingsContent(
     onSubmitBiometricReauthWithPasskey: (password: String) -> Unit = {},
     onCancelBiometricReauth: () -> Unit = {},
     showDeviceGrants: Boolean = false,
-    onDeviceGrants: () -> Unit = {}
+    onDeviceGrants: () -> Unit = {},
+    onAssistantActivity: () -> Unit = {}
 ) {
     state.biometricReauth?.let { prompt ->
         BiometricReauthDialog(
@@ -197,6 +221,7 @@ fun PrivacySettingsContent(
             onSubmitWithPasskey = onSubmitBiometricReauthWithPasskey
         )
     }
+    val gating = rememberSettingsGating(state.session.isApiToken)
     SettingsColumn(modifier = modifier) {
         // Issue #722: the opt-in local app lock — a biometric / device-PIN check before a persisted
         // session resumes. Default off: existing installs behave exactly as before until the user
@@ -233,7 +258,8 @@ fun PrivacySettingsContent(
             // (and so did the old Settings button), so an install can hold a grant with the lock off.
             // With the lock on, switching it off revokes the grant; with it off there is no switch to
             // do that, so the revoke stays reachable here.
-            if (!state.requireLocalAuth) {
+            // Revoking is a credential route, so an API-token session is not offered it.
+            if (!state.requireLocalAuth && gating.credentialRowsSupported) {
                 OutlinedButton(
                     onClick = onRemoveBiometricSignIn,
                     enabled = !state.isBiometricBusy,
@@ -269,6 +295,14 @@ fun PrivacySettingsContent(
             )
         }
 
+        // #3354 / ADR 0047 section 5: read-only history of what MCP assistants did.
+        if (gating.assistantActivitySupported) {
+            SettingsNavigationRow(
+                stringResource(R.string.assistant_activity_title),
+                onClick = onAssistantActivity
+            )
+        }
+
         // Issue #1741: opt-in screenshot / screen-recording block (FLAG_SECURE). Default off. The
         // recent-apps preview is blanked on API 33+ regardless; below that this switch is the only
         // thing hiding it.
@@ -288,3 +322,23 @@ fun PrivacySettingsContent(
         )
     }
 }
+
+private const val TIME_FORMAT_AUTO = "auto"
+private const val TIME_FORMAT_12H = "12h"
+private const val TIME_FORMAT_24H = "24h"
+
+/** The dropdown's token for the session's `time_format`: not loaded or unknown is automatic. */
+private fun timeFormatToken(token: String?): String = when (TimeFormatPreference.fromToken(token)) {
+    TimeFormatPreference.AUTO -> TIME_FORMAT_AUTO
+    TimeFormatPreference.H12 -> TIME_FORMAT_12H
+    TimeFormatPreference.H24 -> TIME_FORMAT_24H
+}
+
+@Composable
+private fun timeFormatName(token: String): String = stringResource(
+    when (token) {
+        TIME_FORMAT_12H -> R.string.settings_time_format_12h
+        TIME_FORMAT_24H -> R.string.settings_time_format_24h
+        else -> R.string.settings_time_format_auto
+    }
+)

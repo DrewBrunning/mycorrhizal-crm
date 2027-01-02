@@ -53,14 +53,16 @@ export async function listAllTagsWithContacts(): Promise<{
   return { tags, contacts };
 }
 
-// Every household and every membership.
-export async function listAllHouseholdsWithMembers(): Promise<{
+// Every household and every membership, or only the households that hold one contact.
+export async function listAllHouseholdsWithMembers(params?: {
+  member_vcard_uid?: string;
+}): Promise<{
   households: Household[];
   members: HouseholdMember[];
 }> {
   const members: HouseholdMember[] = [];
   const households = await fetchAllPages(async (cursor) => {
-    const page = await listHouseholds({ cursor, limit: 100, include_members: true });
+    const page = await listHouseholds({ ...params, cursor, limit: 100, include_members: true });
     members.push(...(page.members || []));
     return { items: page.households || [], next_cursor: page.next_cursor };
   });

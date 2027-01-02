@@ -41,6 +41,8 @@ import {
 } from '../api/notes';
 
 /** The fields the gallery reads from any owner's image row. */
+import { useRefocusAfterFailure } from '../hooks/useRefocusAfterFailure';
+
 interface GalleryImage {
   id: number;
   file_url: string;
@@ -186,8 +188,12 @@ export default function ImageGallery<I extends GalleryImage>({
     void load();
   }, [load]);
 
+  const refocus = useRefocusAfterFailure(busy);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    if (addButtonRef.current) refocus(addButtonRef.current);
     setBusy(true);
     setError('');
     try {
@@ -279,7 +285,10 @@ export default function ImageGallery<I extends GalleryImage>({
                   aria-label={t(labels.delete)}
                   aria-describedby={describedBy}
                   disabled={busy}
-                  onClick={() => void handleDelete(image)}
+                  onClick={(e) => {
+                    refocus(e.currentTarget);
+                    void handleDelete(image);
+                  }}
                   sx={{ position: 'absolute', top: -8, right: -8, bgcolor: 'background.paper' }}
                 >
                   <DeleteIcon fontSize="small" />
@@ -311,6 +320,7 @@ export default function ImageGallery<I extends GalleryImage>({
             onChange={(event) => void handleFiles(event.target.files)}
           />
           <Button
+            ref={addButtonRef}
             size="small"
             startIcon={busy ? <CircularProgress size={16} /> : <PhotoLibraryIcon />}
             disabled={busy}
@@ -347,8 +357,11 @@ export default function ImageGallery<I extends GalleryImage>({
               value={viewing.sensitivity}
               disabled={busy}
               aria-label={t('imageSensitivity.label')}
-              onChange={(_event, value: ImageSensitivity | null) => {
-                if (value && value !== viewing.sensitivity) void handleSensitivity(viewing, value);
+              onChange={(event, value: ImageSensitivity | null) => {
+                if (value && value !== viewing.sensitivity) {
+                  refocus(event.currentTarget as HTMLElement);
+                  void handleSensitivity(viewing, value);
+                }
               }}
             >
               {SENSITIVITIES.map((value) => (

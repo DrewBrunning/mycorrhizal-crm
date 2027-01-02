@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -59,7 +58,6 @@ fun AccountSettingsScreen(
     onPasskeys: () -> Unit = {},
     onApiTokens: () -> Unit = {},
     onSessions: () -> Unit = {},
-    onAssistantActivity: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     davPasswordViewModel: DavPasswordViewModel? = null,
@@ -67,7 +65,7 @@ fun AccountSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val selfContactState by selfContactViewModel.uiState.collectAsStateWithLifecycle()
-    val gating = rememberSettingsGating()
+    val gating = rememberSettingsGating(state.session.isApiToken)
     // A contact may be marked, cleared or renamed on its own page; re-read when coming back.
     // Where a read can undo a clear (servers before #3987), only what is on screen is refreshed.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -102,7 +100,6 @@ fun AccountSettingsScreen(
             onPasskeys = onPasskeys,
             onApiTokens = onApiTokens,
             onSessions = onSessions,
-            onAssistantActivity = onAssistantActivity,
             onDeleteAccount = onDeleteAccount,
             selfContactState = selfContactState,
             onSelfContactClear = selfContactViewModel::clear,
@@ -124,14 +121,13 @@ fun AccountSettingsContent(
     onPasskeys: () -> Unit = {},
     onApiTokens: () -> Unit = {},
     onSessions: () -> Unit = {},
-    onAssistantActivity: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     selfContactState: SelfContactUiState = SelfContactUiState(),
     onSelfContactClear: () -> Unit = {},
     davPasswordState: DavPasswordUiState = DavPasswordUiState(),
     onDavPasswordChange: (Boolean) -> Unit = {}
 ) {
-    val gating = rememberSettingsGating()
+    val gating = rememberSettingsGating(state.session.isApiToken)
     SettingsColumn(modifier = modifier) {
         // #208: section titles carry heading semantics so TalkBack's heading navigation finds them.
         SettingsSectionHeader(stringResource(R.string.settings_session))
@@ -160,7 +156,7 @@ fun AccountSettingsContent(
 
         SettingsSectionHeader(stringResource(R.string.settings_security))
         // Issue #4239: an OIDC-provisioned account has no local password to change.
-        if (state.hasPassword) {
+        if (state.hasPassword && gating.credentialRowsSupported) {
             SettingsNavigationRow(
                 stringResource(R.string.settings_password_title),
                 onClick = onChangePassword
@@ -178,15 +174,14 @@ fun AccountSettingsContent(
         // server capability + Credential Manager on this device). An OIDC-provisioned account still
         // sees the entry and gets the server-worded refusal on the screen, exactly like the TOTP
         // screen.
-        if (state.passkeysAvailable) {
+        if (state.passkeysAvailable && gating.credentialRowsSupported) {
             SettingsNavigationRow(
                 stringResource(R.string.settings_passkeys_title),
                 onClick = onPasskeys
             )
         }
-        // Issue #3896: active server-side sessions. The embedded single-profile server has no
-        // sessions, and the session routes refuse API-token sign-ins (403), so hide the row there.
-        if (gating.sessionsSupported && !state.session.isApiToken) {
+        // Issue #3896: active server-side sessions. The embedded single-profile server has none.
+        if (gating.sessionsSupported) {
             SettingsNavigationRow(
                 stringResource(R.string.settings_sessions_title),
                 onClick = onSessions
@@ -207,17 +202,9 @@ fun AccountSettingsContent(
                 onClick = onApiTokens
             )
         }
-        // #3354 / ADR 0047 section 5: read-only history of what MCP assistants did.
-        if (gating.assistantActivitySupported) {
-            SettingsNavigationRow(
-                stringResource(R.string.assistant_activity_title),
-                onClick = onAssistantActivity
-            )
-        }
         // Issue #3898: self-service account deletion (ADR 0020). The on-device server has only
         // local profiles, deleted under Servers; keep this last so later rows stay above it.
-        // The server refuses API tokens here, as it does for sessions.
-        if (gating.deleteAccountSupported && !state.session.isApiToken) {
+        if (gating.deleteAccountSupported) {
             SettingsNavigationRow(
                 stringResource(R.string.settings_delete_account_title),
                 onClick = onDeleteAccount,
@@ -439,7 +426,7 @@ fun ChangePasswordContent(
             onValueChange = { currentPassword = it },
             label = { Text(stringResource(R.string.settings_password_current)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            secure = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
@@ -448,7 +435,7 @@ fun ChangePasswordContent(
             onValueChange = { newPassword = it },
             label = { Text(stringResource(R.string.settings_password_new)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            secure = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
@@ -457,7 +444,7 @@ fun ChangePasswordContent(
             onValueChange = { confirmPassword = it },
             label = { Text(stringResource(R.string.settings_password_confirm)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            secure = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
