@@ -358,6 +358,14 @@ jobs:
             exit 1
           fi
 
+      # Issues #4589, #4608: a final release from main must not go out while an earlier
+      # patch release's records are missing there (it would re-announce shipped
+      # fragments and drop that release from the upgrade matrix).
+      - name: Gate - earlier releases are recorded on main (releaserecordscheck)
+        if: ${{ inputs.ref == 'main' && steps.validate.outputs.is_rc != 'true' }}
+        working-directory: backend
+        run: go run ./cmd/releaserecordscheck
+
       # Issue #2242: the Release body is the CHANGELOG.md section for the tag,
       # so a final version needs its `## [X.Y.Z]` section (renamed from
       # `[Unreleased]`) before it is tagged. A release candidate publishes that
