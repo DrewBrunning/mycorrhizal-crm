@@ -336,7 +336,7 @@ var Scopes = []Scope{
 		TargetFiles:    []string{"contact_sync_service.go"},
 		Efficacy:       92,
 		MutantCoverage: 83,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 86/93 mutants killed locally with gremlins v0.10.2. Below 95: survivors include equivalent branches; the stale-link delete and the basic-auth guard have no test. " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 86/93 mutants killed locally with gremlins v0.10.2. Below 95: survivors include equivalent branches; the stale-link delete and the basic-auth guard are issue #4647. " +
 			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 87/96 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
@@ -392,7 +392,7 @@ var Scopes = []Scope{
 		},
 		Efficacy:       91,
 		MutantCoverage: 82,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 309/336 mutants killed locally with gremlins v0.10.2. Below 95: many survivors are equivalent guards that the next check also refuses; the rest need a fake identity provider for the OIDC claim paths. " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 309/336 mutants killed locally with gremlins v0.10.2. Below 95: many survivors are equivalent guards that the next check also refuses; the untested OIDC and session branches are issue #4646. " +
 			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 267/324 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
