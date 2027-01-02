@@ -159,7 +159,7 @@ unleash:
         - ^webhook_service\.go$
         - ^wedding_sync\.go$
     threshold:
-        efficacy: 81
+        efficacy: 95
         mutant-coverage: 92
 mutants:
     invert-logical:
