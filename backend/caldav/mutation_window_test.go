@@ -63,6 +63,12 @@ func TestEventInWindow(t *testing.T) {
 	assert.True(t, eventInWindow(&e, day(1990, 6, 1), day(2000, 7, 1), day(2090, 1, 1)))
 }
 
+func TestEventInWindow_AnnualOccurrenceOutsideWindowIsFalse(t *testing.T) {
+	e := event(day(1990, 12, 31), time.Time{}, "FREQ=YEARLY")
+	assert.False(t, eventInWindow(&e, day(1990, 12, 31), day(2026, 1, 1), day(2026, 6, 1)),
+		"an annual date after the window end must not match")
+}
+
 func TestRangeOverlapsWindow(t *testing.T) {
 	start, end := day(2026, 3, 1), day(2026, 3, 31)
 	overlaps := func(from, to time.Time) bool {

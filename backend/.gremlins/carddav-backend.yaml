@@ -9,7 +9,7 @@ unleash:
         - ^vcard_geo\.go$
         - ^vcard_mapper\.go$
     threshold:
-        efficacy: 91
+        efficacy: 94
         mutant-coverage: 95
 mutants:
     invert-logical:

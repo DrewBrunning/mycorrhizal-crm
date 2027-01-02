@@ -83,18 +83,12 @@ var Scopes = []Scope{
 	{
 		Name:           "database",
 		PackageDir:     "database",
-		Efficacy:       90,
+		Efficacy:       94,
 		MutantCoverage: 94,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 247/274 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
-			"efficacy floor reset 2027-01-01 to the measured score " +
-			"(gremlins v0.10.2, run 53128520584: 241/274 killed, issue #4596). " +
-			"The v0.6.0 efficacy figures below are void: its kills were false. " +
-			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
-			"workers=4, timeout-coefficient=30, cold test cache) on the " +
-			"migration/upgrade and backup/restore paths: 314 killed / 0 lived / 2 " +
-			"not covered / 0 timed out (efficacy 100.0%, mcover 99.4%); floor " +
-			"ratcheted from the pre-INVERT_LOGICAL 85/85 measurement and set " +
-			"below measured to absorb CI-runner timeout variance",
+		Reason: "Floor raised 2027-01-02 (issue #4653): 259/274 covered mutants killed with gremlins v0.10.2; tests now pin the custom GORM logger seam, the 200ms slow-query threshold, a successful closeMigrator not warning, a zero-orphan report heading, SetVersion's 0 and NilVersion rows, MigrateDown skipping its data guard on a dirty database, and the three migration-event recorders' success paths. " +
+			"The 15 remaining survivors are equivalent or non-observable: BackupSnapshot's need>=0 boundary (Require(dir, 0) is a no-op), backupSpaceEstimate's margin<=16MiB boundary (assigns the same 16MiB at equality), closeMigrator's && mutation (only suppresses a warning when exactly one close half fails), runPendingMigrations' schemaAdvanced || (unreachable after a non-error Up), recordMigrationFailedEvent's len>=1024 boundary (truncates to the same 1024 runes), LatestMigrationVersion's IsDir() || and uint(v)>=latest mutations (the embedded migrations FS has no directories; equality assigns the same value), sqlite_driver's Unlock/Close/Rollback error joins (only on driver failures), len(tableName)>0 (empty table names are not real), len(tableNames)>=0 (an extra no-op VACUUM on an empty database), trashedContactRefs' && mutation (error returns a nil slice; an empty clean list returns the same empty refs), batchAttachmentRefs' len(ids)-1 capacity arithmetic (capacity only), and takePreMigrationBackup's statErr check (unreachable after BackupSnapshot wrote target; it only populates the logged byte count). " +
+			"Floor cannot reach 95: 15 of 274 covered mutants are equivalent or non-observable log/driver-error branches (one further SetVersion rollback-error mutant is not covered). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0, workers=4, timeout-coefficient=30, cold test cache) on the migration/upgrade and backup/restore paths: 314 killed / 0 lived / 2 not covered / 0 timed out (efficacy 100.0%, mcover 99.4%); floor ratcheted from the pre-INVERT_LOGICAL 85/85 measurement and set below measured",
 	},
 	{
 		Name:           "controllers-delete-cascade",
@@ -360,33 +354,23 @@ var Scopes = []Scope{
 		Name:           "carddav-backend",
 		PackageDir:     "carddav",
 		TargetFiles:    []string{"backend.go"},
-		Efficacy:       91,
+		Efficacy:       94,
 		MutantCoverage: 95,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 68/74 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
-			"efficacy floor reset 2027-01-01 to the measured score " +
-			"(gremlins v0.10.2, run 53128520584: 64/73 killed, issue #4596). " +
-			"The v0.6.0 efficacy figures below are void: its kills were false. " +
-			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
-			"workers=4, timeout-coefficient=30, cold test cache) on " +
-			"carddav/backend.go: 79 killed / 0 lived / 0 not covered / 0 timed " +
-			"out (efficacy 100.0%, mcover 100.0%); floor ratcheted from the " +
-			"pre-INVERT_LOGICAL 95/91 measurement and set below measured",
+		Reason: "Floor raised 2027-01-02 (issue #4653): 70/74 mutants killed with gremlins v0.10.2; tests now pin that link-type synthesis uses the contact owner's UserID rather than the request principal, and falls back to the authenticated user only for an ownerless contact. " +
+			"The four remaining survivors are the two duplicated Atoi fallback guards in GetAddressObject and DeleteAddressObject: parseErr==nil && id>=0 mutated to || or id>0 changes only whether a -1/0 lookup runs, and either way the result is the same ErrRecordNotFound -> 404 because app-assigned SQLite ids are always positive. " +
+			"Floor cannot reach 95: 4 of 74 covered mutants are equivalent. " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0, workers=4, timeout-coefficient=30, cold test cache) on carddav/backend.go: 79 killed / 0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover 100.0%); floor ratcheted from the pre-INVERT_LOGICAL 95/91 measurement and set below measured",
 	},
 	{
 		Name:           "caldav-backend",
 		PackageDir:     "caldav",
 		TargetFiles:    []string{"backend.go"},
-		Efficacy:       88,
+		Efficacy:       90,
 		MutantCoverage: 85,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 48/54 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
-			"efficacy floor reset 2027-01-01 to the measured score " +
-			"(gremlins v0.10.2, run 53128520584: 37/47 killed, issue #4596). " +
-			"The v0.6.0 efficacy figures below are void: its kills were false. " +
-			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
-			"workers=4, timeout-coefficient=30, cold test cache) on " +
-			"caldav/backend.go: 71 killed / 0 lived / 8 not covered / 0 timed out " +
-			"(efficacy 100.0%, mcover 89.9%); floor set below measured to absorb " +
-			"CI-runner timeout variance",
+		Reason: "Floor raised 2027-01-02 (issue #4653): 49/54 covered mutants killed with gremlins v0.10.2; TestEventInWindow now pins that an annual date after the window end does not match. " +
+			"The five remaining survivors are equivalent: rangeOverlapsWindow's err/zero-DTEND OR->AND is observationally identical (a zero DTEND still fails After(dtstart)), eventInWindow's 50-year scan cap and its <= boundary only change how long a no-match scan runs because any match is already found in the start year or next year, and extractUIDFromPath's two OR mutations are the same early return (an empty base returns \"\" anyway and calendarName is \"interactions\"). The year++ -> year-- mutant is unbounded and reported as run-timed-out rather than a behavioural defect. " +
+			"Floor cannot reach 95: 5 of 54 covered mutants are equivalent (one more is run-timed-out). " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0, workers=4, timeout-coefficient=30, cold test cache) on caldav/backend.go: 71 killed / 0 lived / 8 not covered / 0 timed out (efficacy 100.0%, mcover 89.9%); floor set below measured to absorb CI-runner timeout variance",
 	},
 	{
 		Name:       "services-auth",
@@ -421,21 +405,12 @@ var Scopes = []Scope{
 			"search_service.go", "contact_score_service.go",
 			"contact_sync_service.go",
 		},
-		Efficacy:       89,
+		Efficacy:       94,
 		MutantCoverage: 89,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 280/311 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
-			"efficacy floor reset 2027-01-01 to the measured score " +
-			"(gremlins v0.10.2, run 53128520584: 267/308 killed, issue #4596). " +
-			"The v0.6.0 efficacy figures below are void: its kills were false. " +
-			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
-			"workers=4, timeout-coefficient=30, cold test cache): 320 killed / 0 " +
-			"lived / 18 not covered / 0 timed out (efficacy 100.0%, mcover " +
-			"94.7%). The `sensitivity = normal` / `!= secret` query filters that " +
-			"keep private/secret contacts off shared surfaces, at the services " +
-			"query sites (timeline feed, graph seeding, search, scoring, contact " +
-			"sync). export_controller.go/account_bundle.go are the full-fidelity " +
-			"exceptions and not targets; the share/sync read projections are " +
-			"sensitivity-filter-records. Floor set below measured",
+		Reason: "Floor raised 2027-01-02 (issue #4653): 256/272 covered mutants killed with gremlins v0.10.2; tests now pin Basic auth when either credential is set (and none when both are empty), dropping a stale sync link continuing to later deletions, graph-suggestion sort order by source/target, phoneFTSMatch without a phone key, limit=1, the one-rune search gate, and field-only page fill against the remaining limit. " +
+			"The 16 remaining survivors are equivalent: contact_sync_service.go's len(p)>remaining boundary (slicing to the same length is a no-op) and propstat non-OK guard (both status 0 and 200 classify as changed), the graph sort's < versus <= boundaries (the preceding != branch already excludes equal keys), search's offset<0 and max-limit boundaries (rewriting the value to itself), len(contactHits)<limit and count-only guard (the extra count returns the same total), fieldOffset<0 boundary (rewrites 0 to 0), timeline.go's 6*(q.Limit+1) division and q.Limit-1 capacity arithmetic (capacity only), and contact_score_service.go's daysBetween/interactionDaysSince d<0 boundaries plus len(frontier)>0 boundary (zero days return 0 and an empty frontier yields the same BFS result). " +
+			"Floor cannot reach 95: 16 of 272 covered mutants are equivalent. " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0, workers=4, timeout-coefficient=30, cold test cache): 320 killed / 0 lived / 18 not covered / 0 timed out (efficacy 100.0%, mcover 94.7%). The `sensitivity = normal` / `!= secret` query filters that keep private/secret contacts off shared surfaces, at the services query sites (timeline feed, graph seeding, search, scoring, contact sync). export_controller.go/account_bundle.go are the full-fidelity exceptions and not targets; the share/sync read projections are sensitivity-filter-records. Floor set below measured",
 	},
 	// Issue #3497: safety-critical files the issue #3463 audit found outside
 	// every scope. Each group is one authorization/ownership boundary or one
@@ -575,21 +550,11 @@ var Scopes = []Scope{
 			"contact_record.go", "field_selection.go",
 			"contact_personal_info.go",
 		},
-		Efficacy:       92,
+		Efficacy:       93,
 		MutantCoverage: 95,
-		Reason: "Floor raised 2027-01-02 (issue #4596): 143/155 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
-			"efficacy floor reset 2027-01-01 to the measured score " +
-			"(gremlins v0.10.2, run 53128520584: 130/155 killed, issue #4596). " +
-			"The v0.6.0 efficacy figures below are void: its kills were false. " +
-			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
-			"workers=4, timeout-coefficient=30, cold test cache): 157 killed / 0 " +
-			"lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
-			"100.0%). The share/sync read projections that enforce the " +
-			"sensitivity rule where contact shares and the CardDAV/CalDAV sync " +
-			"view build their payloads: contact_record.go projections, " +
-			"field_selection.go's address filter, and contact_personal_info.go's " +
-			"per-entry personalInfo filter, inbound remote merge, and stable-ID " +
-			"write path. Floor ratcheted from the pre-INVERT_LOGICAL 95/90 " +
-			"measurement and set below measured",
+		Reason: "Floor raised 2027-01-02 (issue #4653): 145/155 mutants killed with gremlins v0.10.2; tests now pin FilterSensitiveAddresses' no-drop fast path returning the caller's slice unchanged. " +
+			"The 10 remaining survivors are equivalent: contact_personal_info.go's len>0 boundaries for an empty entries slice and an empty live map (both branches are no-ops), its OR->AND guard on len(entries)==0 || len(meta)==0 (the loop yields drop==0 and returns the inputs unchanged either way), and two capacity-only arithmetic mutations in filterSensitivePersonalInfo; parsePartialDateString's Atoi error joins are unreachable because birthdayFormatRE requires exactly two/four digits per field; and filterSensitiveAddresses' drop++ and len-drop capacity arithmetic only change result capacity, not contents. " +
+			"Floor cannot reach 95: 10 of 155 mutants are equivalent capacity or unreachable-state mutations. " +
+			"The v0.6.0 efficacy figures below are void: its kills were false. baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0, workers=4, timeout-coefficient=30, cold test cache): 157 killed / 0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover 100.0%). The share/sync read projections that enforce the sensitivity rule where contact shares and the CardDAV/CalDAV sync view build their payloads: contact_record.go projections, field_selection.go's address filter, and contact_personal_info.go's per-entry personalInfo filter, inbound remote merge, and stable-ID write path. Floor ratcheted from the pre-INVERT_LOGICAL 95/90 measurement and set below measured",
 	},
 }
