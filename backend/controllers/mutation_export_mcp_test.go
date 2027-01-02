@@ -54,8 +54,9 @@ func TestExportData_ContactlessRowsFlagsAndFoodPreferences(t *testing.T) {
 	}
 	assert.Contains(t, line("loose note"), ",,,loose note,")
 	assert.Contains(t, line("linked note"), "Ada Byron")
-	assert.Contains(t, line("linked reminder"), ",true,false,")
-	assert.Contains(t, line("plain reminder"), ",false,true,")
+	assert.Contains(t, line("linked reminder"), "Ada Byron")
+	assert.Contains(t, line("linked reminder"), ",true,false,false,")
+	assert.Contains(t, line("plain reminder"), ",false,true,false,")
 
 	contacts := body[:strings.Index(body, "=== NOTES")]
 	assert.Contains(t, contacts, "Olives", "food preferences have a column on the contact row")
