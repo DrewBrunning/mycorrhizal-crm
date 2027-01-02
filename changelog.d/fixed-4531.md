@@ -1,1 +1,0 @@
-- **Long lists of life events, relationship suggestions and merge targets are complete on the web** ([#4531](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4531)): a contact's life events past the first 50, and suggestions and organisations, places or pets to merge into past the first 100, no longer go missing.

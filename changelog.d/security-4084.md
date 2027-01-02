@@ -1,1 +1,0 @@
-- **Deleting an account now also removes its contact profile photos from disk** ([#4084](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4084)): both self-service and admin deletion clean up the stored photo files, including trashed contacts.

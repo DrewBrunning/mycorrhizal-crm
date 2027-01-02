@@ -1,1 +1,0 @@
-- **Merging contacts and import updates keep full address details** ([#4444](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4444)): building, room and landmark parts are no longer dropped, and an import update keeps the stricter privacy level of a repeated address.

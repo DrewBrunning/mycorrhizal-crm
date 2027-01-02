@@ -1,1 +1,0 @@
-- **Editing a birthday on Android keeps its details** ([#4192](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4192)): the birth anniversary's place is no longer erased when you change the date.

@@ -1,1 +1,0 @@
-- **Android language changes work offline and on older servers** ([#3945](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3945)): changing the app language now works even when the server is offline or does not support that language.

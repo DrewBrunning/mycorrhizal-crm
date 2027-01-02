@@ -1,1 +1,0 @@
-- **CardDAV sync scope settings no longer disappear when they fail to load** ([#4132](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4132)): the page now shows the error with a Retry action so you can recover without reloading.

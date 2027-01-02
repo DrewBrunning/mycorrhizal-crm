@@ -1,1 +1,0 @@
-- **CSV import now reads exported Work Information** ([#4097](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4097)): the wizard maps the export's Work Information column, and the round-trip test names every unmapped CRM column as a deliberate loss.

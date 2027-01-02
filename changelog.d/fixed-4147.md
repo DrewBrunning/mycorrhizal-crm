@@ -1,1 +1,0 @@
-- **Search results no longer show the previous query while a new one loads** ([#4147](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4147)): a loading indicator replaces stale rows and tab counts until the new results arrive.

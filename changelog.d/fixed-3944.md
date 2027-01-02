@@ -1,1 +1,0 @@
-- **Re-enabling push ignores mobile devices without a configured sender** ([#3944](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3944)): a device the server cannot send to no longer makes the test fail, while real delivery failures still show up.

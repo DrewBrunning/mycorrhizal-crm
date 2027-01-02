@@ -1,1 +1,0 @@
-- **Notification settings stay locked when they fail to load** ([#4126](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4126)): the web settings card now shows an error with Retry instead of an editable blank form that could erase saved notification URLs and switches.

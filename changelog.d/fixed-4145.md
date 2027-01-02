@@ -1,1 +1,0 @@
-- **New monthly reminders no longer skip past the end of the month** ([#4145](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4145)): changing a reminder's recurrence now defaults to the last day of the target month, matching when the server next sends it.

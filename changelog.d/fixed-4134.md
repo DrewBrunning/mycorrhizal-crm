@@ -1,1 +1,0 @@
-- **Impossible calendar dates are rejected in date fields** ([#4134](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4134)): dates like 31 February are refused instead of being saved, while leap-day birthdays remain valid.

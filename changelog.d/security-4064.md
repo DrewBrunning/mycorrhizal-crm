@@ -1,1 +1,0 @@
-- **Stopped crafted reminder requests from changing server-managed fields or touching another account's data** ([#4064](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4064)): reminders now accept only their six editable fields, and replacing or deleting linked reminders only affects your own reminders.

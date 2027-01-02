@@ -1,1 +1,0 @@
-- **The web import report no longer shows a previous run's issues after you switch runs** ([#4130](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4130)): closing a slow report and opening another can no longer let the old response overwrite or clear the new one.

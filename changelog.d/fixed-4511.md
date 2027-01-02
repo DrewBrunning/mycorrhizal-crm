@@ -1,1 +1,0 @@
-- **Keyboard focus survives a failed revoke** ([#4511](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4511)): when ending a session or removing an enrolled device fails on web, focus returns to the button you used.

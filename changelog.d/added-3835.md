@@ -1,1 +1,0 @@
-- **Saved contact-list views** ([#3835](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3835)): In the web app, save a combination of contact filters and sorting as a view and open it again with one click.

@@ -1,1 +1,0 @@
-- **Private notification addresses and missing Gotify tokens are explained** ([#4450](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4450)): Android now warns about private server addresses and enables the Gotify test only with a token. The web warning also covers `[::1]`.

@@ -1,1 +1,0 @@
-- **CSV backup now includes every contact field** ([#4090](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4090)): the export adds structured name parts, organisation and job fields, anniversary, archived/favorite flags, and every email, phone, URL and instant-messaging handle as JSON columns.

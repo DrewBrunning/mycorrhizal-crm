@@ -1,1 +1,0 @@
-- **Revoking a session now turns off biometric sign-in after any kind of sign-in** ([#4049](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4049)): the Android app now tells the server which session belongs to a phone with biometric sign-in, and its confirmation messages say what will happen.

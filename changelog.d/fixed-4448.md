@@ -1,1 +1,0 @@
-- **Android Settings matches the web** ([#4448](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4448)): Assistant activity moved from Account to Privacy & Security, and administrators can open System status from About.

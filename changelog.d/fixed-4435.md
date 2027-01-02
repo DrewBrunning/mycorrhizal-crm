@@ -1,1 +1,0 @@
-- **Non-admins are sent to the dashboard when they open User management or System status directly** ([#4435](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4435)): the pages no longer open, including after an administrator role is removed.

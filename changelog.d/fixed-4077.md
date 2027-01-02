@@ -1,1 +1,0 @@
-- **Address suggestions no longer offer addresses that cannot be applied** ([#4077](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4077)): PO-box-only addresses are skipped because they have no shared-street match, so every suggestion can be accepted.

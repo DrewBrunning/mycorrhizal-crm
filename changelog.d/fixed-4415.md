@@ -1,1 +1,0 @@
-- **Restoring an account backup keeps your contacts' own values** ([#4415](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4415)): a keyword, hobby, related person or custom property that matches a tag, preference, relationship or custom field is no longer dropped from new backups.

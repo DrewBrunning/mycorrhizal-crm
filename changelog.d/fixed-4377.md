@@ -1,1 +1,0 @@
-- **Delete an account protected only by a passkey on Android** ([#4377](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4377)): the delete-account screen now accepts a passkey or a recovery code instead of refusing every attempt.

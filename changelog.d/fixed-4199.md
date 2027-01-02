@@ -1,1 +1,0 @@
-- **Loading more notes and activities no longer gets stuck on Android** ([#4199](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4199)): changing the search or date filter while the next page was loading could stop further pages from ever loading.

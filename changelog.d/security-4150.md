@@ -1,1 +1,0 @@
-- **Signing back in as another account no longer shows the previous account's page or drafts** ([#4150](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4150)): session-expiry sign-in reloads the app for a different account and clears drafts after an unfinished sign-in.

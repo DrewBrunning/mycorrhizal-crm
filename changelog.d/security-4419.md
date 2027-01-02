@@ -1,1 +1,0 @@
-- **Another user's unsent notes are removed even if the first attempt fails on Android** ([#4419](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4419)): the app retries later, and does not show or send unsent items until it has succeeded.

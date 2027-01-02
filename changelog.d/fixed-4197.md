@@ -1,1 +1,0 @@
-- **Webhook changes are not undone by a reload** ([#4197](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4197)): on Android, a webhook added, edited or deleted while the list is reloading is no longer undone on screen by the older list.

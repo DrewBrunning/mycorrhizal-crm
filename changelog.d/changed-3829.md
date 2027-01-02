@@ -1,1 +1,0 @@
-- **English text now uses British spelling and matches across web and Android** ([#3829](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3829)): "favourite", "organisation", "colour" and similar, with the same wording for the same prompt on both apps.

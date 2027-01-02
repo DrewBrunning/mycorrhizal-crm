@@ -1,1 +1,0 @@
-- **Signing in right after adding a server on Android no longer signs you out** ([#4585](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4585)): sign-in waits until the new server is set up, so you stay signed in and the server is listed once.

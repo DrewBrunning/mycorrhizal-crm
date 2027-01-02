@@ -1,1 +1,0 @@
-- **Webhook delivery history after a test** ([#4198](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4198)): on Android, testing a webhook no longer hides its earlier delivery history.

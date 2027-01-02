@@ -1,1 +1,0 @@
-- **Non-admins are sent to the dashboard when they open Administration or System events directly** ([#3970](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3970)): the pages no longer open, and Back returns to where they were.

@@ -1,1 +1,0 @@
-- **Android asks before a sync scope change removes contacts** ([#4411](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4411)): swapping one CardDAV sync circle for another now shows how many contacts will leave synced devices, even when as many are added.

@@ -1,1 +1,0 @@
-- **Moving or backing up on-device data says what stays behind** ([#4339](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4339)): on Android, attachments are not included, and the move and delete screens say what exists only on the device.

@@ -1,1 +1,0 @@
-- **Retired custom fields no longer appear in contact details or MCP lookups** ([#4094](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4094)): contact detail and MCP `get_contact` now return only active custom-field values.

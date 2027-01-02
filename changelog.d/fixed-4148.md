@@ -1,1 +1,0 @@
-- **Editing or deleting an activity on the Network page refreshes the graph and list** ([#4148](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4148)): the page reloads after a save, delete, or stale-edit conflict.

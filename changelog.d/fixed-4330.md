@@ -1,1 +1,0 @@
-- **No repeated calls or texts** ([#4330](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4330)): on Android, a call or text whose send got no answer is no longer sent again after the server has stopped remembering it, which could save it twice. It is counted as not synced in the tracking settings instead.

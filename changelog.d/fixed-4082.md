@@ -1,1 +1,0 @@
-- **Completing a recurring reminder now uses your configured reminder timezone** ([#4082](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4082)): the next date is calculated from today in that timezone, so reminders no longer land a day early or late near midnight.

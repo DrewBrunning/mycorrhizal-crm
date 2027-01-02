@@ -1,1 +1,0 @@
-- **Unsent entries the app can no longer read are not sent** ([#4414](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4414)): on Android, they move to Possible losses, where their text can still be copied.

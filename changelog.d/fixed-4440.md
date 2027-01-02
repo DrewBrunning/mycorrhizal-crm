@@ -1,1 +1,0 @@
-- **Clearer errors when an activity cannot be saved on web** ([#4440](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4440)): the reason is shown, in your language, instead of a generic English message.

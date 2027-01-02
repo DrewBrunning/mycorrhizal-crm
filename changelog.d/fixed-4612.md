@@ -1,1 +1,0 @@
-- **vCard exports no longer contain blank messaging or social entries** ([#4612](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4612)): an address or username made only of spaces or control characters is now left out.
