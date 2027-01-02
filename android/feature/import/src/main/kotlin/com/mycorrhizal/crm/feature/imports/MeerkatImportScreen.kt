@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,7 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
-import com.mycorrhizal.crm.ui.components.FocusRingControl
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -396,6 +399,7 @@ private fun ConnectedSummary(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("meerkat-import-insecure")
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
         if (!connected.version.supported) {
@@ -405,14 +409,26 @@ private fun ConnectedSummary(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("meerkat-import-untested")
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .testTag("meerkat-import-try-anyway")
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .focusRing(placement = FocusRingPlacement.Row)
+                    .toggleable(
+                        value = uiState.acceptUntested,
+                        role = Role.Checkbox,
+                        onValueChange = onAcceptUntestedChange
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Checkbox(
                     checked = uiState.acceptUntested,
-                    onCheckedChange = onAcceptUntestedChange,
-                    modifier = Modifier.testTag("meerkat-import-try-anyway").focusRing(
-                        FocusRingControl.CHECKBOX
-                    )
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing()
                 )
                 Text(stringResource(R.string.meerkat_import_try_anyway))
             }

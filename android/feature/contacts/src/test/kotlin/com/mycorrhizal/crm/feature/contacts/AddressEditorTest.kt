@@ -3,6 +3,10 @@ package com.mycorrhizal.crm.feature.contacts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -509,5 +513,26 @@ class AddressEditorTest {
         val a = addresses.first()
         assertEquals("GB", a.countryCode)
         assertEquals("United Kingdom", a.components?.firstOrNull { it.kind == "country" }?.value)
+    }
+
+    // Issue #4603: a failed coordinate lookup is announced.
+    @Test
+    fun `a geocode failure is an assertive live region`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                AddressEditor(
+                    addresses = listOf(Address(id = "a1", full = "1 High St")),
+                    onChange = {},
+                    geocode = AddressGeocodeState(
+                        canGeocode = true,
+                        errors = mapOf("a1" to ApiError.Client(400, "find boom"))
+                    ),
+                    onFindCoordinates = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("find boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -354,5 +356,14 @@ class DataScreenTest {
                 "unencrypted file. Keep it somewhere safe and do not share it. To give a copy to " +
                 "someone else, use the vCard or JSContact export instead. File attachments are " +
                 "not included."
+    }
+
+    // Issue #4603: TalkBack's heading navigation reaches each section.
+    @Test
+    fun `the section titles are headings`() {
+        setScreen()
+        listOf("Export", "Relationships", "Addresses").forEach { title ->
+            composeTestRule.onNode(hasText(title) and isHeading()).assertExists()
+        }
     }
 }

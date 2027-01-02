@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +59,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
-import com.mycorrhizal.crm.ui.components.FocusRingControl
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -260,7 +264,7 @@ fun CalendarSyncContent(
                                 Text(
                                     text = stringResource(R.string.settings_contact_sync_title),
                                     style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).semantics { heading() }
                                 )
                                 TextButton(
                                     onClick = { onOpenContactEditor(null) },
@@ -783,13 +787,22 @@ internal fun CalendarEditorDialog(
                     )
                 }
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .focusRing(placement = FocusRingPlacement.Row)
+                        .toggleable(
+                            value = draft.syncEnabled,
+                            role = Role.Switch,
+                            onValueChange = { draft.syncEnabled = it }
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Switch(
                         checked = draft.syncEnabled,
-                        onCheckedChange = { draft.syncEnabled = it },
-                        modifier = Modifier.focusRing(FocusRingControl.SWITCH)
+                        onCheckedChange = null,
+                        modifier = Modifier.focusRing()
                     )
                     Text(stringResource(R.string.settings_calendar_sync_auto_sync))
                 }

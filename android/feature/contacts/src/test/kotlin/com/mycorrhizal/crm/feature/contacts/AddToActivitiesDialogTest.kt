@@ -1,5 +1,9 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -104,5 +108,20 @@ class AddToActivitiesDialogTest {
         )
 
         composeTestRule.assertAccessibleSemantics()
+    }
+
+    // Issue #4603: a failed submit is announced.
+    @Test
+    fun `a failure is an assertive live region`() {
+        show(
+            AddToActivitiesUiState(
+                activities = activities,
+                isLoading = false,
+                error = com.mycorrhizal.crm.network.ApiError.Client(400, "add boom")
+            )
+        )
+        composeTestRule.onNodeWithText("add boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

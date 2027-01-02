@@ -79,6 +79,30 @@ Four mechanisms, in order of when they fire:
 re-dispatches, and `needs:`-gated fan-in jobs) with `workflow_call` composition. See
 [ADR 0021](../adrs/0021-release-validation-composition.md) for why.
 
+### Patch-release records on `main`
+
+A patch release is cut from `release/vX.Y.Z`, so everything it records stays on that branch until
+someone brings it back. `cd backend && go run ./cmd/releaserecordscheck` (issues
+[#4589](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4589),
+[#4608](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4608)) compares the tree with every
+final `vX.Y.Z` tag at or above the upgrade floor and fails when it lacks:
+
+- the `SupportedReleases` entry or the `testdata/schemas/<tag>.sql` dump (identical to the tag's);
+- the `## [X.Y.Z]` section in `CHANGELOG.md`;
+- a `changelog.d/` deletion: a fragment the release removed that is still there unchanged, or
+  whose text is in that release's section;
+- the adversarial-delta row, or a verification report section 10 row the release added (matched
+  by date and bold lead, so a restored row may be renumbered).
+
+It runs in `Docs & security-doc citations` on pull requests into `main`, pushes to `main` and the
+nightly run, and in `release.yml`'s `preflight` before a final release from `main`. It does not run
+for `release/*`, which lacks later releases by design, nor in `.githooks/pre-commit`.
+
+**After a patch release, every pull request into `main` fails this step until the records are
+restored.** Open one pull request from `main` that copies them from the tag, run the command
+until it passes, and merge it before anything else. Renumber a report row whose number `main` has
+already used, keeping its date and bold lead.
+
 ### The manual-dispatch fallback (issue #1396)
 
 `docker-publish.yml` can also be run by hand (`workflow_dispatch` with the `tag` input) for a tag whose

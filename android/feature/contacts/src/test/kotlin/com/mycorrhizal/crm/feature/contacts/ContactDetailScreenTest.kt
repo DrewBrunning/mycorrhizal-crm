@@ -46,6 +46,8 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -4152,6 +4154,47 @@ class ContactDetailScreenTest {
         )
         scrollTo("linkedin.com/in/alice")
         composeTestRule.onNodeWithText("linkedin.com/in/alice").assertHeightIsAtLeast(48.dp)
+    }
+
+    // Issue #4599: the chip's label is its name; a described icon made TalkBack say it twice.
+    @Test
+    fun `an app action chip is announced once`() {
+        installSignal()
+        showOnlineServices(
+            profiles(OnlineService(service = "Signal", user = "+15551234567")),
+            listOf(instagramType)
+        )
+        awaitSignalActions()
+        composeTestRule.onAllNodesWithContentDescription("Message").assertCountEquals(0)
+    }
+
+    // Issue #4600: the switch and its label are one node; the row shows and changes the value.
+    @Test
+    fun `a boolean custom field edits as one labelled switch row that reflects its value`() {
+        val contact = ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        var savedValue: Any? = null
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ContactDetailContent(
+                    contact = contact,
+                    fieldDefinitions = listOf(
+                        FieldDefinition(id = "d1", label = "VIP", type = "boolean")
+                    ),
+                    fieldValuesByDefinitionId = mapOf("d1" to true),
+                    onSaveFieldValue = { _, value -> savedValue = value }
+                )
+            }
+        }
+
+        openGroup()
+        inGroup("VIP")
+        composeTestRule.onNodeWithContentDescription("Edit VIP").performClick()
+        inGroup("Value")
+        composeTestRule.onNode(hasText("Value") and isToggleable()).assertIsOn()
+            .performClick().assertIsOff()
+        inGroup("Save")
+        composeTestRule.onNodeWithText("Save").performClick()
+        assertEquals(false, savedValue)
     }
 }
 

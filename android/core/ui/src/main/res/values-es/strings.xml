@@ -421,6 +421,7 @@
     <string name="contact_kind">Tipo</string>
     <string name="contact_kind_human">Humano</string>
     <string name="contact_kind_animal">Animal</string>
+    <string name="contact_kind_choose">Elegir tipo</string>
     <string name="contact_language">Idioma</string>
     <string name="contact_circles_select">Seleccionar círculo…</string>
     <string name="contact_tags_select">Seleccionar etiqueta…</string>
@@ -857,6 +858,8 @@
     <string name="settings_device_grants_never_used">Nunca</string>
     <string name="settings_device_grants_unnamed">Dispositivo sin nombre</string>
     <string name="settings_device_grants_revoke">Revocar</string>
+    <string name="settings_device_grants_revoke_named">Revocar %1$s, último uso %2$s</string>
+    <string name="settings_device_grants_revoke_named_duplicate">Revocar %1$s, último uso %2$s (dispositivo %3$d)</string>
     <string name="settings_device_grants_revoking">Revocando…</string>
     <string name="settings_device_grants_revoke_all">Revocar todos los dispositivos</string>
     <string name="settings_device_grants_revoke_all_title">¿Revocar todos los dispositivos?</string>
@@ -2435,6 +2438,7 @@
     <string name="bulk_edit_fields">Editar campos</string>
     <string name="bulk_edit_fields_hint">Solo se cambian los campos que rellenes o marques como Vaciar. Todo lo demás se deja como está.</string>
     <string name="bulk_edit_fields_clear">Vaciar</string>
+    <string name="bulk_edit_fields_clear_named">Borrar %1$s</string>
     <string name="bulk_edit_fields_apply">Aplicar</string>
     <string name="bulk_field_organization">Organización</string>
     <string name="bulk_field_department">Departamento</string>

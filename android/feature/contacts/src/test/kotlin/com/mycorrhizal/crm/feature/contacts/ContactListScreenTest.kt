@@ -1930,4 +1930,15 @@ class ContactListScreenTest {
     fun `custom field match is worded in Italian`() = assertLocalisedMatch(
         "Corrisponde nel campo: School"
     )
+
+    // Issue #4600: each Clear checkbox is one node that names the field it clears.
+    @Test
+    fun `a Clear row is one toggle named for its field`() {
+        openEditFieldsDialog()
+
+        composeTestRule.onNodeWithContentDescription("Clear Job title")
+            .assertIsOff()
+            .performClick()
+            .assertIsOn()
+    }
 }

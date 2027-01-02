@@ -1,10 +1,14 @@
 package com.mycorrhizal.crm.feature.imports
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
@@ -362,5 +366,35 @@ class MeerkatImportScreenTest {
 
         composeTestRule.onNodeWithText("Row 4 · Ada").assertIsDisplayed()
         composeTestRule.onNodeWithText("Skipped: already exists").assertIsDisplayed()
+    }
+
+    // Issue #4600: the whole "try anyway" row is the checkbox.
+    @Test
+    fun `try anyway is one labelled checkbox row`() {
+        var accepted: Boolean? = null
+        setContent(
+            MeerkatImportUiState(connected = connected(supported = false)),
+            onAcceptUntestedChange = { accepted = it }
+        )
+        composeTestRule.onNodeWithTag("meerkat-import-try-anyway")
+            .assert(hasText("Try anyway", substring = true))
+            .performScrollTo()
+            .assertIsOff()
+            .performClick()
+        assertEquals(true, accepted)
+    }
+
+    // Issue #4603: the warnings are announced when they appear.
+    @Test
+    fun `the insecure and untested warnings are polite live regions`() {
+        setContent(
+            MeerkatImportUiState(connected = connected(insecure = true, supported = false))
+        )
+        composeTestRule.onNodeWithTag("meerkat-import-insecure").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        )
+        composeTestRule.onNodeWithTag("meerkat-import-untested").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        )
     }
 }

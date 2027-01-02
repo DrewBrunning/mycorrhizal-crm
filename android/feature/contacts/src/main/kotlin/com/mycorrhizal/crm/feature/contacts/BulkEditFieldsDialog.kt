@@ -3,8 +3,10 @@ package com.mycorrhizal.crm.feature.contacts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -21,10 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.BULK_EDITABLE_FIELDS
 import com.mycorrhizal.crm.ui.R
-import com.mycorrhizal.crm.ui.components.FocusRingControl
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -78,17 +83,34 @@ internal fun BulkEditFieldsDialog(
                                 .weight(1f)
                                 .testTag("bulk-field-$key")
                         )
-                        Checkbox(
-                            checked = isCleared,
-                            onCheckedChange = { cleared[key] = it },
-                            modifier = Modifier.testTag("bulk-field-clear-$key").focusRing(
-                                FocusRingControl.CHECKBOX
+                        val clearLabel = stringResource(
+                            R.string.bulk_edit_fields_clear_named,
+                            stringResource(bulkFieldLabel(key))
+                        )
+                        Row(
+                            modifier = Modifier
+                                .testTag("bulk-field-clear-$key")
+                                .defaultMinSize(minHeight = 48.dp)
+                                .focusRing(placement = FocusRingPlacement.Row)
+                                .toggleable(
+                                    value = isCleared,
+                                    role = Role.Checkbox,
+                                    onValueChange = { cleared[key] = it }
+                                )
+                                .semantics { contentDescription = clearLabel },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Checkbox(
+                                checked = isCleared,
+                                onCheckedChange = null,
+                                modifier = Modifier.focusRing()
                             )
-                        )
-                        Text(
-                            stringResource(R.string.bulk_edit_fields_clear),
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                            Text(
+                                stringResource(R.string.bulk_edit_fields_clear),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     }
                 }
             }
