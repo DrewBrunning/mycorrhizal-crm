@@ -113,3 +113,16 @@ func TestRecordLoginFailure_ReturnsTheLongestLock(t *testing.T) {
 	assert.True(t, locked)
 	assert.Equal(t, int(GlobalAccountLockoutDuration.Seconds()), secs)
 }
+
+// The spray throttle's remaining time is reported when it is the longer lock.
+func TestRecordLoginFailure_ReportsTheSprayThrottle(t *testing.T) {
+	a, clk := newVelocityLimiter(velocityTestConfig())
+	sprayFailures(a, clk, 10)
+	require.True(t, a.AuthVelocity().Throttled)
+
+	locked, secs := a.RecordLoginFailure("new@example.com", "192.0.2.50")
+
+	assert.True(t, locked)
+	assert.Equal(t, a.AuthVelocity().RetryAfterSecs, secs)
+	assert.Positive(t, secs)
+}

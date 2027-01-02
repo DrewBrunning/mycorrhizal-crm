@@ -11,6 +11,7 @@ import (
 	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/internal/fireandforget"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
@@ -131,6 +132,7 @@ func TestAuthTTLs(t *testing.T) {
 }
 
 func TestTouchFeed_RewritesOnceTheIntervalHasPassed(t *testing.T) {
+	logtest.Guard(t)
 	w := newSessionWorld(t)
 	now := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	defer SetClock(clock.NewFake(now))()
