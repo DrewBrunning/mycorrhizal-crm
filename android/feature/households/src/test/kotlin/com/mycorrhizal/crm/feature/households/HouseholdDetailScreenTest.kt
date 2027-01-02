@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -955,5 +959,27 @@ class HouseholdDetailScreenTest {
             .assertIsDisplayed()
             .assertTextContains(str(R.string.households_apply_outcome_added_preview))
         composeTestRule.onNodeWithTag("household-apply-confirm").assertIsDisplayed()
+    }
+
+    // Issue #4603: a failed address apply is announced.
+    @Test
+    fun `an apply-address failure is an assertive live region`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                HouseholdAddressApplyDialog(
+                    state = HouseholdAddressApplyState(
+                        error = ApiError.Client(400, "apply boom")
+                    ),
+                    contactsByUid = emptyMap(),
+                    onModeChange = {},
+                    onAcknowledgeChange = {},
+                    onApply = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("apply boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

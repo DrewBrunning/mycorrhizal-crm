@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.contacts
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -1221,5 +1222,19 @@ class DashboardScreenTest {
             .performCustomAccessibilityActionWithLabel("Add activity for Zebra \"Z\" Smith")
 
         assertEquals(9, addedFor)
+    }
+
+    // Issue #4603: a failure that appears on screen is announced.
+    @Test
+    fun `the occasions failure is an assertive live region`() {
+        setContent(
+            populatedState().copy(
+                occasionsError = com.mycorrhizal.crm.network.ApiError.Client(500, "occ boom")
+            )
+        )
+        scrollTo("Upcoming occasions")
+        composeTestRule.onNodeWithText("occ boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

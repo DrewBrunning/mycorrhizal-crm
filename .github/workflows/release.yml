@@ -3,7 +3,7 @@ name: Release
 # REL-06 (issue #499): the single automated release workflow -- dispatch
 # with a version and everything downstream is automatic and gated.
 #
-# FINAL vs RC (RC-02, #446): `vX.Y.Z` is a final release cut from `main`;
+# FINAL vs RC (RC-02, #446): `vX.Y.Z` is a final, cut from `main` (a patch: `release/vX.Y.Z`);
 # `vX.Y.Z-rc.N` is a release candidate cut from `release/vX.Y.0`. An RC
 # composes the SAME gate battery ("RC gates match release gates", #446
 # action 7) but SKIPS the two final-only pieces: the schema-fixture
@@ -64,7 +64,7 @@ name: Release
 # the tag.
 #
 # Failure modes: a gate/registration fails -> nothing pushed, fix and
-# re-dispatch. (final) fixture pushed but tag push fails -> fix on main and
+# re-dispatch. (final) fixture pushed but tag push fails -> fix on `ref` and
 # re-dispatch (RESUMES at the new tip; an RC has no such window, nothing is
 # pushed before its tag). Tag pushed, docker-publish.yml fails -> recover
 # via docker-publish.yml's `tag` dispatch input, never re-dispatch this
@@ -78,7 +78,7 @@ on:
         required: true
         type: string
       ref:
-        description: 'Branch to cut from -- main for a final release, release/vX.Y.0 for an RC (RC-02, issue #446)'
+        description: 'Branch to cut from -- main for a normal final release, a release/vX.Y.Z maintenance branch for a patch release, or release/vX.Y.0 for an RC (RC-02, issue #446)'
         required: false
         type: string
         default: main
@@ -357,6 +357,14 @@ jobs:
             echo "::error::changelog.d/ fragments are not assembled in CHANGELOG.md [Unreleased]. Run 'cd backend && go run ./cmd/changelogassemble -write', then commit CHANGELOG.md and the deleted fragment files before cutting the release."
             exit 1
           fi
+
+      # Issues #4589, #4608: a final release from main must not go out while an earlier
+      # patch release's records are missing there (it would re-announce shipped
+      # fragments and drop that release from the upgrade matrix).
+      - name: Gate - earlier releases are recorded on main (releaserecordscheck)
+        if: ${{ inputs.ref == 'main' && steps.validate.outputs.is_rc != 'true' }}
+        working-directory: backend
+        run: go run ./cmd/releaserecordscheck
 
       # Issue #2242: the Release body is the CHANGELOG.md section for the tag,
       # so a final version needs its `## [X.Y.Z]` section (renamed from
@@ -650,7 +658,7 @@ jobs:
         run: |
           set -eu
           # Idempotent (#1142): a resumed release reaches here with
-          # REGISTRATION=SKIP -- the fixture commit is already on main.
+          # REGISTRATION=SKIP -- the fixture commit is already on `ref`.
           if [ "$REGISTRATION" = "SKIP" ]; then
             echo "$VERSION is already registered; nothing to commit. Release commit remains $(git rev-parse --short HEAD)."
             exit 0
@@ -661,18 +669,21 @@ jobs:
           git commit -m "release: register $VERSION schema fixture (issue #529, #499)"
           echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: Push main
+      - name: Push release ref
         if: ${{ !inputs.dry_run && env.IS_RC != 'true' }}
         env:
           GH_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          REF: ${{ inputs.ref }}
         run: |
           set -eu
-          # No-op on a resume: RELEASE_COMMIT is already origin/main's tip.
+          # No-op on a resume: RELEASE_COMMIT is already the tip of the release
+          # ref. Patch releases cut from a release/vX.Y.Z branch push that
+          # branch, never a hard-coded main.
           # Ephemeral credential helper for the push only; ${GH_APP_TOKEN}
           # must expand at git-helper runtime, not when this script is parsed.
           # shellcheck disable=SC2016
           helper='!f() { echo "username=x-access-token"; echo "password=${GH_APP_TOKEN}"; }; f'
-          git -c credential.helper="$helper" push origin "HEAD:refs/heads/main"
+          git -c credential.helper="$helper" push origin "HEAD:refs/heads/${REF}"
 
       # ADR 0021 (#1164): the durable release-readiness record, emitted once
       # every gate has passed and the release commit is final. A re-dispatch
@@ -796,7 +807,7 @@ jobs:
               echo "### Release ${VERSION} cut"
               echo
               echo "- \`{Tag: \"${VERSION}\", Version: ${MIGRATION_VERSION}}\` registered in \`backend/internal/schemafixture/releases.go\`"
-              echo "- \`backend/database/testdata/schemas/${VERSION}.sql\` committed to \`main\` ($(git rev-parse --short HEAD))"
+              echo "- \`backend/database/testdata/schemas/${VERSION}.sql\` committed to \`${REF}\` ($(git rev-parse --short HEAD))"
               echo "- every mandatory gate + release-tier suite green (or deadline-warned) before the tag"
               echo "- tag \`${VERSION}\` pushed to that commit"
               if [ "${RESUME:-false}" = "true" ]; then

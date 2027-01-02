@@ -33,6 +33,8 @@ the operator notes. Read `docs/development/release-gates.md` and
    `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` and start a new `[Unreleased]`);
    `release.yml` refuses to tag with an unassembled fragment or without it.
 7. Run the release gates from the runbook and record failures as failures.
+8. After a patch release from `release/vX.Y.Z`, restore its records to `main` in
+   one PR; `cd backend && go run ./cmd/releaserecordscheck` must pass on it.
 
 ## DoD
 

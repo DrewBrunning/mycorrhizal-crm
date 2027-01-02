@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -217,7 +218,8 @@ fun DataContent(
             }
             Text(
                 text = stringResource(R.string.data_export_section),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = stringResource(R.string.data_export_description),
@@ -292,7 +294,8 @@ fun DataContent(
 
             Text(
                 text = stringResource(R.string.data_relationships_section),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = stringResource(R.string.data_relationships_description),
@@ -339,7 +342,8 @@ fun DataContent(
 
             Text(
                 text = stringResource(R.string.data_address_section),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = stringResource(R.string.data_address_description),

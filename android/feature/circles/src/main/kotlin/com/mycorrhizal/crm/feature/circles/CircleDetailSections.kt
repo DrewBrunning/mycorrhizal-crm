@@ -42,9 +42,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.Circle
@@ -164,6 +166,7 @@ internal fun LazyListScope.circleTimelineSection(
                     text = error.localizedMessage(),
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.weight(1f)
+                        .semantics { liveRegion = LiveRegionMode.Assertive }
                 )
                 TextButton(
                     onClick = onRetry,

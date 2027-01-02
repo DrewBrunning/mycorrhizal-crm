@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.contacts.entities
 
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -306,5 +307,36 @@ class ContactEntityLinksScreenTest {
     fun `an unknown entity falls back to a generic chip`() {
         composeTestRule.setContent { MycorrhizalTheme { ProjectedFromChip(entityName = null) } }
         composeTestRule.onNodeWithText("from a linked organisation or place").assertIsDisplayed()
+    }
+
+    // Issue #4603: a failed save is announced from either dialog.
+    @Test
+    fun `a link dialog failure is an assertive live region`() {
+        setContent(
+            ContactEntityLinksUiState(
+                isLoading = false,
+                links = listOf(acmeLink),
+                formError = com.mycorrhizal.crm.network.ApiError.Client(400, "link boom")
+            )
+        )
+        composeTestRule.onNodeWithTag("contact-entity-link-add").performClick()
+        composeTestRule.onNodeWithText("link boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `an own-value dialog failure is an assertive live region`() {
+        setContent(
+            ContactEntityLinksUiState(
+                isLoading = false,
+                ownOrganizations = listOf(Organization(id = "o1", name = "Globex")),
+                formError = com.mycorrhizal.crm.network.ApiError.Client(400, "own boom")
+            )
+        )
+        composeTestRule.onNodeWithTag("contact-entity-link-from-own").performClick()
+        composeTestRule.onNodeWithText("own boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

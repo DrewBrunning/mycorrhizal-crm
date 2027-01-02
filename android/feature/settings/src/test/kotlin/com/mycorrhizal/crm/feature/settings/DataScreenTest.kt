@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -400,5 +402,14 @@ class DataScreenTest {
             hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate),
             useUnmergedTree = true
         ).assertHeightIsEqualTo(18.dp)
+    }
+
+    // Issue #4603: TalkBack's heading navigation reaches each section.
+    @Test
+    fun `the section titles are headings`() {
+        setScreen()
+        listOf("Export", "Relationships", "Addresses").forEach { title ->
+            composeTestRule.onNode(hasText(title) and isHeading()).assertExists()
+        }
     }
 }

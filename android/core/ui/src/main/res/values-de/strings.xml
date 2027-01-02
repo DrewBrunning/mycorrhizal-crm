@@ -407,6 +407,7 @@
     <string name="contact_kind">Art</string>
     <string name="contact_kind_human">Mensch</string>
     <string name="contact_kind_animal">Tier</string>
+    <string name="contact_kind_choose">Art wählen</string>
     <string name="contact_language">Sprache</string>
     <string name="contact_circles_select">Kreis auswählen…</string>
     <string name="contact_tags_select">Tag auswählen…</string>
@@ -839,6 +840,8 @@
     <string name="settings_device_grants_never_used">Nie</string>
     <string name="settings_device_grants_unnamed">Unbenanntes Gerät</string>
     <string name="settings_device_grants_revoke">Widerrufen</string>
+    <string name="settings_device_grants_revoke_named">%1$s widerrufen, zuletzt verwendet %2$s</string>
+    <string name="settings_device_grants_revoke_named_duplicate">%1$s widerrufen, zuletzt verwendet %2$s (Gerät %3$d)</string>
     <string name="settings_device_grants_revoking">Wird widerrufen…</string>
     <string name="settings_device_grants_revoke_all">Alle Geräte widerrufen</string>
     <string name="settings_device_grants_revoke_all_title">Alle Geräte widerrufen?</string>
@@ -2353,6 +2356,7 @@
     <string name="bulk_edit_fields">Felder bearbeiten</string>
     <string name="bulk_edit_fields_hint">Nur Felder, die Sie ausfüllen oder mit „Leeren“ markieren, werden geändert. Alles andere bleibt unverändert.</string>
     <string name="bulk_edit_fields_clear">Leeren</string>
+    <string name="bulk_edit_fields_clear_named">%1$s leeren</string>
     <string name="bulk_edit_fields_apply">Anwenden</string>
     <string name="bulk_field_organization">Organisation</string>
     <string name="bulk_field_department">Abteilung</string>

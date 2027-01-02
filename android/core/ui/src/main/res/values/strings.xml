@@ -414,6 +414,7 @@
     <string name="contact_kind">Kind</string>
     <string name="contact_kind_human">Human</string>
     <string name="contact_kind_animal">Animal</string>
+    <string name="contact_kind_choose">Choose kind</string>
     <string name="contact_language">Language</string>
     <string name="contact_circles_select">Select circle…</string>
     <string name="contact_tags_select">Select tag…</string>
@@ -924,6 +925,8 @@
     <string name="settings_device_grants_never_used">Never</string>
     <string name="settings_device_grants_unnamed">Unnamed device</string>
     <string name="settings_device_grants_revoke">Revoke</string>
+    <string name="settings_device_grants_revoke_named">Revoke %1$s, last used %2$s</string>
+    <string name="settings_device_grants_revoke_named_duplicate">Revoke %1$s, last used %2$s (device %3$d)</string>
     <string name="settings_device_grants_revoking">Revoking…</string>
     <string name="settings_device_grants_revoke_all">Revoke all devices</string>
     <string name="settings_device_grants_revoke_all_title">Revoke all devices?</string>
@@ -2377,6 +2380,7 @@
     <string name="bulk_edit_fields">Edit fields</string>
     <string name="bulk_edit_fields_hint">Only fields you fill in or mark Clear are changed. Everything else is left as it is.</string>
     <string name="bulk_edit_fields_clear">Clear</string>
+    <string name="bulk_edit_fields_clear_named">Clear %1$s</string>
     <string name="bulk_edit_fields_apply">Apply</string>
     <string name="bulk_field_organization">Organisation</string>
     <string name="bulk_field_department">Department</string>

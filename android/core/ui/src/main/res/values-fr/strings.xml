@@ -421,6 +421,7 @@
     <string name="contact_kind">Type</string>
     <string name="contact_kind_human">Humain</string>
     <string name="contact_kind_animal">Animal</string>
+    <string name="contact_kind_choose">Choisir le type</string>
     <string name="contact_language">Langue</string>
     <string name="contact_circles_select">Choisir un cercle…</string>
     <string name="contact_tags_select">Choisir une étiquette…</string>
@@ -857,6 +858,8 @@
     <string name="settings_device_grants_never_used">Jamais</string>
     <string name="settings_device_grants_unnamed">Appareil sans nom</string>
     <string name="settings_device_grants_revoke">Révoquer</string>
+    <string name="settings_device_grants_revoke_named">Révoquer %1$s, dernière utilisation %2$s</string>
+    <string name="settings_device_grants_revoke_named_duplicate">Révoquer %1$s, dernière utilisation %2$s (appareil %3$d)</string>
     <string name="settings_device_grants_revoking">Révocation…</string>
     <string name="settings_device_grants_revoke_all">Révoquer tous les appareils</string>
     <string name="settings_device_grants_revoke_all_title">Révoquer tous les appareils ?</string>
@@ -2434,6 +2437,7 @@
     <string name="bulk_edit_fields">Modifier les champs</string>
     <string name="bulk_edit_fields_hint">Seuls les champs que vous remplissez ou marquez Vider sont modifiés. Tout le reste est laissé tel quel.</string>
     <string name="bulk_edit_fields_clear">Vider</string>
+    <string name="bulk_edit_fields_clear_named">Effacer %1$s</string>
     <string name="bulk_edit_fields_apply">Appliquer</string>
     <string name="bulk_field_organization">Organisation</string>
     <string name="bulk_field_department">Service</string>
