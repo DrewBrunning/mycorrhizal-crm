@@ -92,3 +92,10 @@ func TestMergePersonalInfoFromRemote_Matching(t *testing.T) {
 		contactmodel.PersonalInfo{ID: "z", Value: "chess"})
 	assert.Nil(t, kept, "an entry without an ID has no metadata to carry")
 }
+
+func TestRecordFromContact_OrganisationWithoutADepartment(t *testing.T) {
+	record := models.RecordFromContact(&models.Contact{Organization: "Acme"}, "")
+	require.Len(t, record.Card.Organizations, 1)
+	assert.Equal(t, "Acme", record.Card.Organizations[0].Name)
+	assert.Empty(t, record.Card.Organizations[0].Units)
+}
