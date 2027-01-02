@@ -168,6 +168,14 @@ func seedMigrationScopeData(t *testing.T, f *Fixture) {
 	// server sync state, sync conflicts, idempotency keys, reach-out cursors and
 	// webhook delivery history.
 	seedRemainingUserData(t, f, now)
+
+	// Saved contact-list views (migration 000109, v1.10.0).
+	if f.Release.Version >= 109 {
+		require.NoError(t, f.DB.Exec(`
+			INSERT INTO saved_contact_views (id, created_at, updated_at, user_id, name, search, favorites, sort, sort_order)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			"fixture-saved-view", now, now, userID, "Favourites by name", "ada", true, "name", "asc").Error, "seeding a saved contact view")
+	}
 }
 
 // authNotificationDeviceTables is the exact table set this seeding group owns,
