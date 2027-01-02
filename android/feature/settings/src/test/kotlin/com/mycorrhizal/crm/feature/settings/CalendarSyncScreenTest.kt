@@ -8,10 +8,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.domain.repository.CalendarSubscriptionRepository
 import com.mycorrhizal.crm.domain.repository.ContactSubscriptionRepository
@@ -788,4 +794,26 @@ class CalendarSyncScreenTest {
     @Test
     fun `sync times are 12-hour when the account says so`() =
         assertSyncTimes(is24Hour = false, "2026-08-14 2:05 PM")
+
+    // Issue #4600: the editor's auto-sync switch and its label are one node.
+    @Test
+    fun `auto sync is one labelled switch row`() {
+        setDialog(CalendarEditorState())
+        composeTestRule.onNode(isToggleable() and hasText("Sync automatically"))
+            .performScrollTo()
+            .assertIsOn()
+            .performClick()
+            .assertIsOff()
+    }
+
+    // Issue #4603: the section title is a heading.
+    @Test
+    fun `the contact sync title is a heading`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CalendarSyncContent(state = CalendarSyncUiState(calendars = emptyList()))
+            }
+        }
+        composeTestRule.onNode(hasText("Contact sync") and isHeading()).assertExists()
+    }
 }

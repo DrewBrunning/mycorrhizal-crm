@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -753,5 +754,27 @@ class ContactFormScreenTest {
             listOf(OnlineService(service = "Instagram", user = "alice")),
             social
         )
+    }
+
+    // Issue #4599: the kind field's dropdown button has a name of its own.
+    @Test
+    fun `the contact kind dropdown button is named`() {
+        setContent()
+        composeTestRule.onNodeWithContentDescription("Choose kind").performScrollTo()
+            .assertHasClickAction()
+    }
+
+    // Issue #4599: an applied circle is a "remove" button, not a checked toggle.
+    @Test
+    fun `an applied circle chip is a named remove button and not a toggle`() {
+        var toggled: String? = null
+        setContent(
+            state = ContactFormState(circles = listOf("friends")),
+            onCircleToggle = { toggled = it }
+        )
+        composeTestRule.onNodeWithContentDescription("Remove friends").performScrollTo()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+            .performClick()
+        assertEquals("friends", toggled)
     }
 }

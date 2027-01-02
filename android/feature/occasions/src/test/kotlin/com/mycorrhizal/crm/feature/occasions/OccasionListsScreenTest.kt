@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -385,5 +386,18 @@ class OccasionListsScreenTest {
         )
         composeTestRule.onNodeWithText("in 1 day").assertIsDisplayed()
         composeTestRule.onNodeWithText("Today").assertDoesNotExist()
+    }
+
+    // Issue #4603: a failed download is announced.
+    @Test
+    fun `a card list failure is an assertive live region`() {
+        coEvery { repository.cardListCsv("card") } returns
+            Result.failure(ApiError.Client(500, "boom"))
+        renderActions(onShare = {})
+        composeTestRule.onNodeWithText("Share as CSV").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

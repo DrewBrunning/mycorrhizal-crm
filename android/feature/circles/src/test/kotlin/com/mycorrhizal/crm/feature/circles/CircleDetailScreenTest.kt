@@ -3,6 +3,10 @@ package com.mycorrhizal.crm.feature.circles
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -491,5 +495,27 @@ class CircleDetailScreenTest {
         setScreen(onShare = {}, serverVersion = AppVersion(1, 7, 0))
         composeTestRule.onNodeWithContentDescription(str(R.string.shares_standing_title_circle))
             .assertIsDisplayed()
+    }
+
+    // Issue #4603: a failed timeline load is announced.
+    @Test
+    fun `a timeline failure is an assertive live region`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                androidx.compose.foundation.lazy.LazyColumn {
+                    circleTimelineSection(
+                        state = CircleDetailUiState(
+                            timelineError = ApiError.Client(400, "timeline boom")
+                        ),
+                        onNavigateToContact = {},
+                        onLoadMore = {},
+                        onRetry = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("timeline boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
     }
 }

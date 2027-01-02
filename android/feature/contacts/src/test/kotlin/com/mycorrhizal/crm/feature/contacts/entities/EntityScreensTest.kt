@@ -1,5 +1,9 @@
 package com.mycorrhizal.crm.feature.contacts.entities
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,10 +16,12 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -865,5 +871,76 @@ class EntityScreensTest {
         setList(EntitiesUiState(error = reasonCoded()))
         composeTestRule.onNodeWithText("Organisation, place or pet not found").assertIsDisplayed()
         composeTestRule.onNodeWithText("RAW SERVER TEXT").assertDoesNotExist()
+    }
+
+    // Issue #4603: inline failures are announced.
+    @Test
+    fun `a failed duplicate scan is an assertive live region`() {
+        setList(
+            EntitiesUiState(
+                entities = listOf(acme),
+                suggestionsError = ApiError.Network(java.io.IOException("offline"))
+            )
+        )
+        composeTestRule.onNodeWithText("Couldn't look for duplicates.").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `a failed merge from the list is an assertive live region`() {
+        setList(
+            EntitiesUiState(
+                entities = listOf(acme),
+                mergeError = ApiError.Client(400, "merge boom")
+            )
+        )
+        composeTestRule.onNodeWithText("merge boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `a page that failed to load announces why`() {
+        setDetail(EntityDetailUiState(isLoading = false, error = ApiError.Client(400, "boom")))
+        composeTestRule.onNodeWithText("boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `a failed restore is an assertive live region`() {
+        setDetail(
+            EntityDetailUiState(
+                entity = acme,
+                isLoading = false,
+                deleted = true,
+                restoreError = ApiError.Client(400, "restore boom")
+            )
+        )
+        composeTestRule.onNodeWithText("restore boom", substring = true).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `a failed delete is an assertive live region`() {
+        setDetail(
+            EntityDetailUiState(
+                entity = acme,
+                isLoading = false,
+                error = ApiError.Client(400, "delete boom")
+            )
+        )
+        composeTestRule.onNodeWithTag("entity-delete").performClick()
+        composeTestRule.onNodeWithText("delete boom").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `a detail section title is a heading`() {
+        setDetail(EntityDetailUiState(entity = acme, isLoading = false))
+        composeTestRule.onAllNodes(isHeading()).onFirst().assertExists()
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -193,7 +195,6 @@ import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
-import com.mycorrhizal.crm.ui.components.FocusRingControl
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.HealthScoreBadge
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
@@ -2851,7 +2852,7 @@ private fun CustomFieldValueEditor(
     } else {
         CustomFieldScalarEditor(
             definition = definition,
-            value = value as? String ?: "",
+            value = value.toString(),
             onChange = onChange
         )
     }
@@ -2870,12 +2871,16 @@ private fun CustomFieldScalarEditor(
     when (definition.type) {
         "boolean" -> {
             val checked = value == "true"
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = { onChange(it) },
-                    modifier = Modifier.focusRing(FocusRingControl.SWITCH)
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .focusRing(placement = FocusRingPlacement.Row)
+                    .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Switch(checked = checked, onCheckedChange = null, modifier = Modifier.focusRing())
                 Text(stringResource(R.string.contact_custom_field_value_label))
             }
         }
@@ -3374,7 +3379,7 @@ private fun MobileLinkActions(linkType: MobileLinkType, handle: String) {
                                 MobileActionKind.APP_OPEN -> Icons.AutoMirrored.Outlined.OpenInNew
                                 MobileActionKind.APP_CALL -> Icons.Outlined.Call
                             },
-                            contentDescription = stringResource(action.label),
+                            contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                     },

@@ -2,6 +2,10 @@ package com.mycorrhizal.crm.feature.map
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -248,5 +252,22 @@ class MapScreenTest {
     fun `the list view passes the accessibility sweep`() {
         content(loaded(showList = true))
         composeTestRule.assertAccessibleSemantics()
+    }
+
+    // Issue #4603: errors interrupt, the truncation warning waits its turn.
+    @Test
+    fun `a load failure is an assertive live region`() {
+        content(MapUiState(isLoading = false, error = ApiError.Client(400, "No connection")))
+        composeTestRule.onNodeWithText("No connection").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)
+        )
+    }
+
+    @Test
+    fun `the truncation warning is a polite live region`() {
+        content(loaded(truncated = true))
+        composeTestRule.onNodeWithText("Showing the first", substring = true).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        )
     }
 }
