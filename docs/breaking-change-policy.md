@@ -99,7 +99,8 @@ A change is breaking if it does any of the following to a covered surface:
 
 ## Versioning
 
-- **Within `1.x`, `/api/v1` does not break.** The floor statement above holds.
+- **Within `1.x`, `/api/v1` does not break.** The floor statement above holds;
+  the one exception is a [security fix](#security-exception).
 - A genuinely necessary break means **`2.0.0`, not a parallel `/api/v2`**.
   Maintaining two live API versions is a real cost for a project this size —
   two code paths, two test surfaces, two documentation trees, and an unbounded
@@ -125,6 +126,25 @@ A breaking change (post-`1.0.0`) requires **all** of:
 4. **Explicit approval** — a deliberate sign-off, not merely a merged PR. The
    PR title and body must state "breaking change under MAINT-02" so the
    approval is on record.
+
+## Security exception
+
+A security fix may break a covered surface within `1.x`, without the deprecation
+window, when keeping the old behavior would keep the vulnerability. It is still a
+breaking change, and requires **all** of:
+
+- **The narrowest change that closes the vulnerability.** Anything else it would
+  be convenient to remove follows the process above.
+- **Explicit maintainer approval**, recorded as "breaking change under MAINT-02"
+  on the PR, or on the release's gate issue if that was missed.
+- **A release-note entry** naming what breaks and what clients or operators must
+  do.
+- **The regenerated API baseline**, where the change reaches the OpenAPI spec.
+
+This exception does not relax [the data bar](#the-data-bar-is-higher-than-the-shape-bar).
+A fix that conforms to behavior the docs already promised is not a break at all
+(see [what is explicitly not breaking](#what-is-explicitly-not-breaking)) and
+does not need it.
 
 ## The data bar is higher than the shape bar
 
