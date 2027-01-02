@@ -310,9 +310,9 @@ func (f *flexString) UnmarshalJSON(data []byte) error {
 func CollectNPM(ctx context.Context, root string) ([]Dependency, error) {
 	frontend := filepath.Join(root, "frontend")
 	filesDir := filepath.Join(root, "thirdparty", "licenses")
-	checker := filepath.Join(frontend, "node_modules", ".bin", "license-checker-rseidelsohn")
+	checker := filepath.Join(frontend, "node_modules", ".bin", "license-checker")
 	if _, err := os.Stat(checker); err != nil {
-		return nil, fmt.Errorf("license-checker-rseidelsohn not installed in %s (run yarn install --frozen-lockfile in frontend)", frontend)
+		return nil, fmt.Errorf("@lizenz/checker not installed in %s (run yarn install --frozen-lockfile in frontend)", frontend)
 	}
 	cmd := exec.CommandContext(ctx, checker, "--production", "--json") // #nosec G204 -- checker is the pinned repo-local license-checker binary, not request input
 	cmd.Dir = frontend

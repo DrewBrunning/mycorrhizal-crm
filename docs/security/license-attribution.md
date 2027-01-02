@@ -59,7 +59,7 @@ cd backend && go run ./cmd/gennotices
   `$GOROOT/LICENSE`. Reading the pin from `go.mod` keeps the generated file
   stable across a CI runner and a developer host instead of changing with
   whichever Go binary runs the generator.
-- **npm**: the pinned `license-checker-rseidelsohn` dev dependency reads
+- **npm**: the pinned `@lizenz/checker` dev dependency reads
   production `node_modules` and each package's license file. A package with no
   license file falls back to the bundled SPDX text in
   `thirdparty/licenses/`; an unknown license fails generation rather than

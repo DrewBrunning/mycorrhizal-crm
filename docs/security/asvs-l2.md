@@ -394,7 +394,7 @@ tooling; none ships in, nor serves requests from, the server binary:
   generator. `CollectGo` (`backend/internal/notices/collect.go#CollectGo`) runs
   `go list -deps -json .` and, to read the pinned toolchain's standard-library license,
   `go env GOROOT`; `CollectNPM` (`backend/internal/notices/collect.go#CollectNPM`) runs the pinned
-  repo-local `license-checker-rseidelsohn` binary. The command names and argument lists are fixed in
+  repo-local `license-checker` binary (`@lizenz/checker`). The command names and argument lists are fixed in
   source; the only variable inputs are the repository directory and license files that are *read* for
   text, never executed (`backend/internal/notices/collect.go#moduleLicenseText`). The one variable
   command path (the repo-local checker) carries a `#nosec G204` annotation stating that reasoning;
