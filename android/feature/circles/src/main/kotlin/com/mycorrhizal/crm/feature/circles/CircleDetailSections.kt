@@ -102,7 +102,7 @@ private fun timelineTypeRes(type: String): Int? = when (type) {
 /** The circle's colour (dot + name) and description; nothing when neither is set. */
 @Composable
 internal fun CircleHeader(circle: Circle?, modifier: Modifier = Modifier) {
-    val color = circle?.color?.let(::circleColorOrNull)
+    val color = circle?.color?.let { circleSwatchColor(it, MaterialTheme.colorScheme) }
     val description = circle?.description.orEmpty()
     if (color == null && description.isBlank()) return
     Column(
@@ -353,7 +353,7 @@ private fun FlowColorPicker(selected: String, onSelect: (String) -> Unit) {
         CircleColors.ALL.forEach { token ->
             ColorOption(
                 label = circleColorLabelRes(token)?.let { stringResource(it) } ?: token,
-                color = circleColorOrNull(token),
+                color = circleSwatchColor(token, MaterialTheme.colorScheme),
                 selected = selected == token,
                 onClick = { onSelect(token) }
             )

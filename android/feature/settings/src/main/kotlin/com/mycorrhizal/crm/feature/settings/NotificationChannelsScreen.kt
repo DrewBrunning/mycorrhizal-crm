@@ -229,7 +229,9 @@ fun NotificationChannelsContent(
                 value = state.ntfyTopic,
                 onValueChange = onNtfyTopicChange,
                 label = { Text(stringResource(R.string.settings_notifications_ntfy_topic)) },
-                placeholder = { Text("my-reminders") },
+                placeholder = {
+                    Text(stringResource(R.string.settings_notifications_ntfy_topic_placeholder))
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )

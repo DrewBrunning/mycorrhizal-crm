@@ -210,8 +210,14 @@ private fun CardDavSyncScopeForm(
                         onToggle = { onToggleCircle(circle.id) }
                     )
                 }
+                // The sentence is text so it can wrap; only a short label fits the outline (#4602).
+                Text(
+                    text = stringResource(R.string.settings_carddav_scope_default_circle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 LabelledDropdown(
-                    label = stringResource(R.string.settings_carddav_scope_default_circle),
+                    label = stringResource(R.string.settings_carddav_scope_default_circle_short),
                     valueText = defaultValue,
                     options = defaultOptions,
                     onSelect = onDefaultCircle,

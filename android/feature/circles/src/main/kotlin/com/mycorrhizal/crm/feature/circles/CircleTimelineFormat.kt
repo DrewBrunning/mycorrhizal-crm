@@ -1,6 +1,9 @@
 package com.mycorrhizal.crm.feature.circles
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import com.mycorrhizal.crm.model.network.CircleTimelineItem
 import com.mycorrhizal.crm.model.util.DateFormat
 import java.time.LocalDate
@@ -66,3 +69,28 @@ internal fun circleColorOrNull(token: String): Color? = when (token) {
     "grey" -> Color(0xFF757575)
     else -> null
 }
+
+/**
+ * The swatch to draw for [token] under [scheme] (#4604). The fixed token colours miss 3:1 on some
+ * grounds (yellow on light, grey on dark), so each is shifted toward the theme's text colour only
+ * as far as it takes to clear 3:1 on every surface a swatch sits on.
+ */
+internal fun circleSwatchColor(token: String, scheme: ColorScheme): Color? {
+    val base = circleColorOrNull(token) ?: return null
+    val grounds =
+        listOf(scheme.surface, scheme.surfaceContainerLow, scheme.surfaceContainerHigh)
+    return (0..SWATCH_STEPS).asSequence()
+        .map { lerp(base, scheme.onSurface, it.toFloat() / SWATCH_STEPS) }
+        .firstOrNull { swatch -> grounds.all { nonTextContrast(swatch, it) >= MIN_SWATCH_CONTRAST } }
+        ?: scheme.onSurface
+}
+
+private fun nonTextContrast(a: Color, b: Color): Float {
+    val hi = maxOf(a.luminance(), b.luminance())
+    val lo = minOf(a.luminance(), b.luminance())
+    return (hi + CONTRAST_OFFSET) / (lo + CONTRAST_OFFSET)
+}
+
+private const val SWATCH_STEPS = 20
+private const val MIN_SWATCH_CONTRAST = 3f
+private const val CONTRAST_OFFSET = 0.05f

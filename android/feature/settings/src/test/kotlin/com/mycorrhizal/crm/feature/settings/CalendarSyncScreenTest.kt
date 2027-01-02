@@ -70,9 +70,12 @@ class CalendarSyncScreenTest {
         }
 
         composeTestRule.onNodeWithText("Personal").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Sync Personal now").performClick()
-        composeTestRule.onNodeWithContentDescription("Edit Personal").performClick()
-        composeTestRule.onNodeWithContentDescription("Delete Personal").performClick()
+        composeTestRule.onNodeWithContentDescription("More actions for Personal").performClick()
+        composeTestRule.onNodeWithText("Sync now").performClick()
+        composeTestRule.onNodeWithContentDescription("More actions for Personal").performClick()
+        composeTestRule.onNodeWithText("Edit").performClick()
+        composeTestRule.onNodeWithContentDescription("More actions for Personal").performClick()
+        composeTestRule.onNodeWithText("Delete").performClick()
         assertTrue(synced && edited && deleted)
     }
 
@@ -467,7 +470,8 @@ class CalendarSyncScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Sync Personal now").performClick()
+        composeTestRule.onNodeWithContentDescription("More actions for Personal").performClick()
+        composeTestRule.onNodeWithText("Sync now").performClick()
         assertEquals(calendar, synced)
     }
 
@@ -521,7 +525,8 @@ class CalendarSyncScreenTest {
         )
         setContentWithEditor(listOf(calendar)) { _, id -> savedEditingId = id }
 
-        composeTestRule.onNodeWithContentDescription("Edit Personal").performClick()
+        composeTestRule.onNodeWithContentDescription("More actions for Personal").performClick()
+        composeTestRule.onNodeWithText("Edit").performClick()
         composeTestRule.onNodeWithText("Edit calendar").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save").performClick()
 
@@ -672,9 +677,10 @@ class CalendarSyncScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Sync Personal now").assertIsNotEnabled()
-        composeTestRule.onNodeWithContentDescription("Edit Personal").assertIsNotEnabled()
-        composeTestRule.onNodeWithContentDescription("Delete Personal").assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription("More actions for Personal").performClick()
+        listOf("Sync now", "Edit", "Delete").forEach {
+            composeTestRule.onNodeWithText(it).assertIsNotEnabled()
+        }
     }
 
     @Test
@@ -692,7 +698,8 @@ class CalendarSyncScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Delete Personal").performClick()
+        composeTestRule.onNodeWithContentDescription("More actions for Personal").performClick()
+        composeTestRule.onNodeWithText("Delete").performClick()
         // Confirmation dialog: not deleted yet.
         assertEquals(null, deleted)
         composeTestRule.onNodeWithText("Delete calendar?").assertIsDisplayed()
@@ -774,7 +781,7 @@ class CalendarSyncScreenTest {
             )
         }
 
-        composeTestRule.onNodeWithText("https://example.com/a.ics — Last synced $expected")
+        composeTestRule.onNodeWithText("Last synced $expected")
             .assertExists()
         composeTestRule.onNodeWithText(
             "Failing since $expected — 3 consecutive failures · last success $expected"

@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -254,9 +256,13 @@ fun DeleteAccountContent(
                 OutlinedButton(
                     onClick = onDeleteWithPasskey,
                     enabled = canSubmit,
+                    border = visibleBorder(canSubmit),
                     modifier = Modifier.fillMaxWidth().buttonFocusRing()
                 ) {
-                    Text(stringResource(R.string.settings_two_factor_proof_use_passkey))
+                    Text(
+                        stringResource(R.string.settings_two_factor_proof_use_passkey),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
             if (state.candidates.isNotEmpty()) {
@@ -323,6 +329,7 @@ fun DeleteAccountContent(
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error
                 ),
+                border = visibleBorder(canDelete),
                 modifier = Modifier.fillMaxWidth().buttonFocusRing()
             ) {
                 if (state.isDeleting) {
@@ -331,7 +338,10 @@ fun DeleteAccountContent(
                         strokeWidth = 2.dp
                     )
                 }
-                Text(stringResource(R.string.settings_delete_account_confirm_button))
+                Text(
+                    stringResource(R.string.settings_delete_account_confirm_button),
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -363,3 +373,16 @@ private fun CodeSupportingText(state: DeleteAccountUiState) {
         )
     }
 }
+
+/** M3's disabled outline all but disappears, so the button reads as loose grey text (#4602). */
+@Composable
+private fun visibleBorder(enabled: Boolean): BorderStroke = BorderStroke(
+    1.dp,
+    if (enabled) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_BORDER_ALPHA)
+    }
+)
+
+private const val DISABLED_BORDER_ALPHA = 0.38f

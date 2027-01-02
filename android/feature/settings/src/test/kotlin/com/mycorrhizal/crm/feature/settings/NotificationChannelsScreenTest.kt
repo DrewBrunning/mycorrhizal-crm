@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsToggleable
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -879,5 +880,18 @@ class NotificationChannelsScreenTest {
         )
 
         testButton(0).assertIsEnabled()
+    }
+
+    // Issue #4605: the topic placeholder is translated.
+    @Test
+    @Config(qualifiers = "de")
+    fun `the ntfy topic placeholder follows the language`() {
+        show(configured().copy(ntfyTopic = ""))
+        // The placeholder shows once the empty field has focus.
+        composeTestRule.onNodeWithText("Thema").performScrollTo().performClick()
+        composeTestRule.onNode(
+            hasText("meine-erinnerungen", substring = true),
+            useUnmergedTree = true
+        ).assertExists()
     }
 }

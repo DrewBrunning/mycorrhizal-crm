@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.AlertDialog
@@ -45,6 +47,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -321,9 +324,15 @@ fun DataContent(
                     }.buttonFocusRing()
             ) {
                 if (state.isSuggestingRelationships) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                        strokeWidth = 2.dp
+                    )
                 }
-                Text(stringResource(R.string.settings_suggest_relationships))
+                Text(
+                    stringResource(R.string.settings_suggest_relationships),
+                    textAlign = TextAlign.Center
+                )
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -348,9 +357,12 @@ fun DataContent(
                     .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }.buttonFocusRing()
             ) {
                 if (state.suggestionsLoading) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                        strokeWidth = 2.dp
+                    )
                 }
-                Text(stringResource(R.string.data_suggest_addresses))
+                Text(stringResource(R.string.data_suggest_addresses), textAlign = TextAlign.Center)
             }
 
             if (state.suggestionsLoaded) {
@@ -471,7 +483,7 @@ private fun suggestionKey(suggestion: ContactAddressSuggestion): String =
  * formats can't race the single one-shot slot.
  */
 @Composable
-private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
+internal fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
     ListItem(
         supportingContent = {
             Column {
@@ -488,10 +500,20 @@ private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
                     )
                     val unseen = summary.unseenLosses
                     if (unseen > 0) {
-                        Text(pluralStringResource(R.plurals.unsent_losses_count, unseen, unseen))
+                        Text(
+                            pluralStringResource(R.plurals.unsent_losses_count, unseen, unseen),
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
+        },
+        trailingContent = {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.testTag("unsent-items-chevron")
+            )
         },
         modifier = Modifier
             .testTag("unsent-items")
@@ -501,7 +523,7 @@ private fun UnsentItemsRow(summary: UnsentSummary, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ExportRow(
+internal fun ExportRow(
     labelRes: Int,
     exporting: Boolean,
     onClick: () -> Unit,
@@ -516,9 +538,12 @@ private fun ExportRow(
             .semantics { if (exporting) stateDescription = loadingLabel }.buttonFocusRing()
     ) {
         if (exporting) {
-            CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                strokeWidth = 2.dp
+            )
         }
-        Text(stringResource(labelRes))
+        Text(stringResource(labelRes), textAlign = TextAlign.Center)
     }
 }
 

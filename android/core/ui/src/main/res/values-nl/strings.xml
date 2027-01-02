@@ -979,13 +979,11 @@
     <string name="settings_calendar_sync_dialog_info">Mycorrhizal importeert regelmatig afspraken uit deze agenda als activiteiten. Als je het abonnement verwijdert, blijven de al geïmporteerde activiteiten behouden.</string>
     <string name="settings_calendar_sync_empty">Nog geen agenda toegevoegd</string>
     <string name="settings_calendar_sync_disabled">Uitgeschakeld</string>
-    <string name="settings_calendar_sync_sync_now_named">%1$s nu synchroniseren</string>
-    <string name="settings_calendar_sync_edit_named">%1$s bewerken</string>
-    <string name="settings_calendar_sync_delete_named">%1$s verwijderen</string>
     <string name="settings_calendar_sync_delete_title">Agenda verwijderen</string>
     <string name="settings_calendar_sync_delete_body">\"%1$s\" verwijderen? Al geïmporteerde activiteiten blijven behouden.</string>
     <string name="settings_calendar_sync_never_synced">Nog nooit gesynchroniseerd</string>
     <string name="settings_calendar_sync_last_synced">Laatst gesynchroniseerd: %1$s</string>
+    <string name="settings_label_value">%1$s %2$s</string>
     <plurals name="settings_calendar_sync_sync_success">
         <item quantity="one">Gesynchroniseerd: %1$d aangemaakt, %2$d bijgewerkt, %3$d overgeslagen</item>
         <item quantity="other">Gesynchroniseerd: %1$d aangemaakt, %2$d bijgewerkt, %3$d overgeslagen</item>
@@ -1060,6 +1058,7 @@
     <string name="settings_notifications_ntfy_enable">Herinneringen versturen via ntfy</string>
     <string name="settings_notifications_ntfy_url">ntfy-server-URL</string>
     <string name="settings_notifications_ntfy_topic">Topic</string>
+    <string name="settings_notifications_ntfy_topic_placeholder">mijn-herinneringen</string>
     <string name="settings_notifications_ntfy_token">ntfy-toegangstoken</string>
     <string name="settings_notifications_ntfy_token_hint_new">Optioneel. Alleen nodig als je ntfy-server authenticatie vereist om te publiceren.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Er is al een token opgeslagen. Laat het veld leeg om het te behouden.</string>
@@ -4225,6 +4224,7 @@
     <string name="settings_carddav_scope_included_circles">Opgenomen kringen</string>
     <string name="settings_carddav_scope_excluded_circles">Uitgesloten kringen</string>
     <string name="settings_carddav_scope_default_circle">Standaardkring voor contacten die op een telefoon zijn aangemaakt</string>
+    <string name="settings_carddav_scope_default_circle_short">Standaardkring</string>
     <string name="settings_carddav_scope_no_default_circle">Geen standaardkring</string>
     <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">%1$d van %2$d contacten worden gesynchroniseerd.</string>
     <string name="settings_carddav_scope_help">Contacten die via een CardDAV-abonnement zijn binnengehaald, hebben geen kring en worden daarom alleen gesynchroniseerd bij “Alle contacten” of “Alle contacten behalve geselecteerde kringen”. Als je het bereik verkleint, worden de uitgesloten contacten bij de volgende apparaatsynchronisatie verwijderd; Mycorrhizal bewaart elk item.</string>
@@ -4344,6 +4344,7 @@
     <string name="settings_system_status_config_features">Ingeschakelde functies</string>
     <string name="settings_system_status_storage_filesystem">Bestandssysteem</string>
     <string name="settings_system_status_storage_used_of">%1$s van %2$s gebruikt</string>
+    <string name="settings_system_status_storage_used_percent">%1$s (%2$s)</string>
     <string name="settings_system_status_storage_free">Vrij</string>
     <string name="settings_system_status_storage_directories">Opslagmappen</string>
     <plurals name="settings_system_status_storage_file_count">

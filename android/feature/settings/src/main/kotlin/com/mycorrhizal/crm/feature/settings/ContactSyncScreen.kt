@@ -90,12 +90,18 @@ internal fun ContactSubscriptionRow(
                     )
                 }
             }
+            // Two lines, so a long URL never hides when it last synced (#4602).
             Text(
-                text = "${subscription.url} — ${lastSyncedLine(subscription.lastSyncedAt)}",
+                text = subscription.url,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = lastSyncedLine(subscription.lastSyncedAt),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             SyncHealthSection(
                 consecutiveFailures = subscription.consecutiveFailures,

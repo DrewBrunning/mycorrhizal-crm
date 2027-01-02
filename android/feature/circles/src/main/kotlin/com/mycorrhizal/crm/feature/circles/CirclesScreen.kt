@@ -255,7 +255,8 @@ private fun CircleListItem(
         Icon(
             imageVector = Icons.Outlined.Person,
             contentDescription = null,
-            tint = circleColorOrNull(circle.color) ?: MaterialTheme.colorScheme.onSurfaceVariant
+            tint = circleSwatchColor(circle.color, MaterialTheme.colorScheme)
+                ?: MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = circle.name,
