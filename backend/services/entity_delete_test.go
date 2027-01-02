@@ -278,6 +278,7 @@ func TestRestoreEntity_ReportsPrimaryDanglingAndSameName(t *testing.T) {
 	}
 	assert.Equal(t, 1, reasons[RestoreReasonPrimaryDemoted], "the colliding primary is revived demoted and reported")
 	assert.Equal(t, 1, reasons[RestoreReasonContactGone], "the link whose contact is gone is skipped and reported")
+	assert.Equal(t, 1, res.LinksRevived, "a skipped link is not counted; a demoted one still is")
 	var got models.ContactEntityLink
 	require.NoError(t, f.db.First(&got, "id = ?", primary.ID).Error)
 	assert.False(t, got.IsPrimary)

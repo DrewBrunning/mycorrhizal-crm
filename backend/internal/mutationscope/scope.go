@@ -83,9 +83,10 @@ var Scopes = []Scope{
 	{
 		Name:           "database",
 		PackageDir:     "database",
-		Efficacy:       87,
+		Efficacy:       90,
 		MutantCoverage: 94,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 247/274 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 241/274 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -99,9 +100,10 @@ var Scopes = []Scope{
 		Name:           "controllers-delete-cascade",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"admin_user_controller.go", "user_delete_cascade.go"},
-		Efficacy:       94,
+		Efficacy:       95,
 		MutantCoverage: 93,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 163/163 mutants killed locally with gremlins v0.10.2. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 154/163 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -116,9 +118,10 @@ var Scopes = []Scope{
 		Name:           "services-delete-cascade",
 		PackageDir:     "services",
 		TargetFiles:    []string{"contact_delete.go"},
-		Efficacy:       94,
+		Efficacy:       95,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 17/17 mutants killed locally with gremlins v0.10.2. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 16/17 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -146,7 +149,8 @@ var Scopes = []Scope{
 		},
 		Efficacy:       81,
 		MutantCoverage: 92,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor reviewed 2027-01-02 (issue #4596): 790/966 mutants killed locally with gremlins v0.10.2. Floor unchanged and below 95: the survivors are not reviewed yet, issue #4650. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 790/966 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -167,9 +171,10 @@ var Scopes = []Scope{
 			"gift_date_backfill.go",
 			"hobby_preference_backfill.go",
 		},
-		Efficacy:       94,
+		Efficacy:       95,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 66/67 mutants killed locally with gremlins v0.10.2. The survivor is an equivalent batch-loop boundary. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 64/68 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -188,9 +193,10 @@ var Scopes = []Scope{
 	{
 		Name:           "vcard3",
 		PackageDir:     "vcard3",
-		Efficacy:       85,
+		Efficacy:       88,
 		MutantCoverage: 76,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 319/358 mutants killed locally with gremlins v0.10.2. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 304/357 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (issue #3498, after the #3495/#3496 " +
@@ -248,9 +254,10 @@ var Scopes = []Scope{
 		Name:           "middleware-auth",
 		PackageDir:     "middleware",
 		TargetFiles:    []string{"auth.go", "admin.go", "idempotency.go", "login_lockout.go"},
-		Efficacy:       77,
+		Efficacy:       92,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 71/77 mutants killed locally with gremlins v0.10.2. Below 95 because five survivors are equivalent: lockout boundaries that assign an equal value, and two bit-sets into a still-zero mask. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 60/77 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -280,9 +287,10 @@ var Scopes = []Scope{
 		Name:           "services-merge",
 		PackageDir:     "services",
 		TargetFiles:    []string{"address_card_merge.go", "contact_merge_service.go", "duplicate_service.go"},
-		Efficacy:       75,
+		Efficacy:       79,
 		MutantCoverage: 82,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 161/202 mutants killed locally with gremlins v0.10.2. Below 95: the untested branches are issue #4651. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 150/198 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -298,9 +306,10 @@ var Scopes = []Scope{
 		Name:           "controllers-merge",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"contact_merge_controller.go"},
-		Efficacy:       91,
+		Efficacy:       94,
 		MutantCoverage: 89,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 36/38 mutants killed locally with gremlins v0.10.2. Below 95 because both survivors are equivalent: strict and non-strict sorts order unique field names alike. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 33/36 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -313,9 +322,10 @@ var Scopes = []Scope{
 		Name:           "schedule-math",
 		PackageDir:     "services",
 		TargetFiles:    []string{"cadence_service.go", "reminder_service.go", "data_decay_service.go", "occasion_service.go"},
-		Efficacy:       75,
+		Efficacy:       85,
 		MutantCoverage: 91,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 213/247 mutants killed locally with gremlins v0.10.2. Below 95: the reminder email and recurrence branches are issue #4652. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 185/246 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -329,9 +339,10 @@ var Scopes = []Scope{
 		Name:           "sync-reconcile",
 		PackageDir:     "services",
 		TargetFiles:    []string{"contact_sync_service.go"},
-		Efficacy:       90,
+		Efficacy:       92,
 		MutantCoverage: 83,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 86/93 mutants killed locally with gremlins v0.10.2. Below 95: survivors include equivalent branches; the stale-link delete and the basic-auth guard are issue #4647. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 87/96 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-12 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -349,9 +360,10 @@ var Scopes = []Scope{
 		Name:           "carddav-backend",
 		PackageDir:     "carddav",
 		TargetFiles:    []string{"backend.go"},
-		Efficacy:       87,
+		Efficacy:       91,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 68/74 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 64/73 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -364,9 +376,10 @@ var Scopes = []Scope{
 		Name:           "caldav-backend",
 		PackageDir:     "caldav",
 		TargetFiles:    []string{"backend.go"},
-		Efficacy:       78,
+		Efficacy:       88,
 		MutantCoverage: 85,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 48/54 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 37/47 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -384,9 +397,10 @@ var Scopes = []Scope{
 			"webauthn.go", "oidc_native.go", "oidc_service.go",
 			"feed_service.go", "feed_atom.go",
 		},
-		Efficacy:       82,
+		Efficacy:       91,
 		MutantCoverage: 82,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 309/336 mutants killed locally with gremlins v0.10.2. Below 95: many survivors are equivalent guards that the next check also refuses; the untested OIDC and session branches are issue #4646. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 267/324 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -407,9 +421,10 @@ var Scopes = []Scope{
 			"search_service.go", "contact_score_service.go",
 			"contact_sync_service.go",
 		},
-		Efficacy:       86,
+		Efficacy:       89,
 		MutantCoverage: 89,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 280/311 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 267/308 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
@@ -434,9 +449,10 @@ var Scopes = []Scope{
 			"share_grant_lifecycle.go",
 			"share_grant_revoke.go",
 		},
-		Efficacy:       62,
+		Efficacy:       95,
 		MutantCoverage: 90,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 183/189 mutants killed locally with gremlins v0.10.2. The survivors change only log lines or an equivalent boundary. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 117/186 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
@@ -453,9 +469,10 @@ var Scopes = []Scope{
 		Name:           "controllers-mcp",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"mcp_registry.go", "mcp_controller.go", "mcp_field_value_sensitivity.go"},
-		Efficacy:       87,
+		Efficacy:       90,
 		MutantCoverage: 92,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 57/63 mutants killed locally with gremlins v0.10.2. Below 95 because the survivors are equivalent: clamp and page boundaries that return the same value. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 55/63 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
@@ -473,9 +490,10 @@ var Scopes = []Scope{
 		Name:           "account-bundle-import",
 		PackageDir:     "services",
 		TargetFiles:    []string{"account_bundle_import.go"},
-		Efficacy:       82,
+		Efficacy:       92,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 36/39 mutants killed locally with gremlins v0.10.2. Below 95 because the three survivors are equivalent length guards. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 32/39 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
@@ -497,9 +515,10 @@ var Scopes = []Scope{
 			"entity_trash.go",
 			"entity_delete.go",
 		},
-		Efficacy:       91,
+		Efficacy:       95,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 127/133 mutants killed locally with gremlins v0.10.2. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 121/132 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
@@ -533,9 +552,10 @@ var Scopes = []Scope{
 		Name:           "controllers-export-csv",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"export_controller.go"},
-		Efficacy:       88,
+		Efficacy:       95,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 74/76 mutants killed locally with gremlins v0.10.2. Both survivors are equivalent guards (either form returns the same cell). " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 67/76 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
@@ -555,9 +575,10 @@ var Scopes = []Scope{
 			"contact_record.go", "field_selection.go",
 			"contact_personal_info.go",
 		},
-		Efficacy:       83,
+		Efficacy:       92,
 		MutantCoverage: 95,
-		Reason: "efficacy floor reset 2027-01-01 to the measured score " +
+		Reason: "Floor raised 2027-01-02 (issue #4596): 143/155 mutants killed locally with gremlins v0.10.2. Below 95: the remaining survivors are issue #4653. " +
+			"efficacy floor reset 2027-01-01 to the measured score " +
 			"(gremlins v0.10.2, run 53128520584: 130/155 killed, issue #4596). " +
 			"The v0.6.0 efficacy figures below are void: its kills were false. " +
 			"baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
