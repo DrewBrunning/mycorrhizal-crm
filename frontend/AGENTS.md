@@ -108,12 +108,14 @@ This file is the frontend contract. Android shares the trap IDs below.
   postcss loads it via CommonJS `require('nanoid/non-secure')`, while nanoid 4+ is ESM-only. The
   lock resolves 3.3.20, which matches postcss 8.5.33's `nanoid ^3.3.20` request and still ships
   CommonJS (`main: index.cjs`). Re-verify the compatibility and patched-line claims before moving the pin.
-- **`glob` is forced to `^14.0.6` and each minimatch-10 consumer to `^11.0.8` in `resolutions`**
-  (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249; no backports, no parent requires the fixed majors yet).
-  minimatch is scoped per consumer, never global: `eslint-plugin-react`/`jsx-a11y` call
-  `require('minimatch')` as a function and v11 has no default export. Their 3.1.5 and `filelist`'s
-  5.1.9 lack the vulnerable `firstPhasePreProcess`, so those alerts are dismissed as not affected.
-  Drop each entry once its parent requires the fixed major.
+- **`glob` is pinned to `15.0.14` and each minimatch-10 consumer to `^11.0.31` in `resolutions`**
+  (GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3; 15.0.14 is
+  the first release fixing all four, chosen over newer releases still inside the 7-day cooldown).
+  glob stays CommonJS-loadable and is build/dev tooling only (workbox-build,
+  license-checker-rseidelsohn). minimatch is scoped per consumer, never global:
+  `eslint-plugin-react`/`jsx-a11y` call `require('minimatch')` as a function and v11 has no default
+  export. Their 3.1.5 and `filelist`'s 5.1.9 lack the vulnerable `firstPhasePreProcess`, so those
+  alerts are dismissed as not affected. Drop each entry once its parent requires the fixed major.
 
 ## Web performance budgets
 
