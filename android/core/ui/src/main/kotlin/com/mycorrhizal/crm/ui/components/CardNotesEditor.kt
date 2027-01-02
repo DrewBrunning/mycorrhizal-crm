@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,10 +68,9 @@ fun CardNotesEditor(
                         minLines = 2,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(
+                    AccessibleIconButton(
                         onClick = { onChange(items.filterIndexed { i, _ -> i != index }) },
-                        enabled = items.size > 1,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                        enabled = items.size > 1
                     ) {
                         Icon(
                             Icons.Outlined.Delete,
@@ -91,9 +88,8 @@ fun CardNotesEditor(
                 }
             }
         }
-        IconButton(
-            onClick = { onChange(items + CardNote(note = "")) },
-            modifier = Modifier.focusRing(shape = CircleShape)
+        AccessibleIconButton(
+            onClick = { onChange(items + CardNote(note = "")) }
         ) {
             Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.contact_add))
         }

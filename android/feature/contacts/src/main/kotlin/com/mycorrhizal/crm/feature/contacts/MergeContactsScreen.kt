@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -46,6 +45,7 @@ import com.mycorrhizal.crm.model.network.ContactMergeAssociationCounts
 import com.mycorrhizal.crm.model.network.ContactMergeFieldConflict
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
@@ -119,9 +119,8 @@ fun MergeContactsScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,

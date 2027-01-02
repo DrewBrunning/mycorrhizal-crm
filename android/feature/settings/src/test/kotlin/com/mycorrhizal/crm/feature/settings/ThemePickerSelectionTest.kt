@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import kotlin.math.abs
@@ -118,5 +120,14 @@ class ThemePickerSelectionTest {
     private companion object {
         const val TOL = 0.06f
         const val FILL_TOL = 2.5f / 255f
+    }
+
+    // Issue #4601.
+    @Test
+    fun `the theme picker anchor is at least 48dp tall`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme { ThemePicker(themeId = active, onSelect = {}) }
+        }
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assertHeightIsAtLeast(48.dp)
     }
 }

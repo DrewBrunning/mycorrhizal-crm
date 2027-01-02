@@ -1,0 +1,1 @@
+- **Easier to tap on Android** ([#4601](https://github.com/DrewBrunning/mycorrhizal-crm/issues/4601)): icon buttons, chips, the health score, search results, the theme picker and photo delete buttons are now full-size touch targets, and chips no longer cut off large text.

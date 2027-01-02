@@ -15,7 +15,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -37,6 +36,7 @@ import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP
 import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP_ORDER
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -62,9 +62,8 @@ fun ContactFieldSettingsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,

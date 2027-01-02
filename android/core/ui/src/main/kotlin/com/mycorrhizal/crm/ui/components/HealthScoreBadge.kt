@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -146,6 +147,7 @@ fun HealthScoreBadge(score: Int, band: String, onClick: () -> Unit, modifier: Mo
     val actionLabel = stringResource(R.string.health_score_view_details)
     Row(
         modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .focusRing(RoundedCornerShape(50))
             .clip(RoundedCornerShape(50))
             .clickable(onClickLabel = actionLabel, onClick = onClick)

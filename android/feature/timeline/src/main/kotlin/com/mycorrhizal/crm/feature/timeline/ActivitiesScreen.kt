@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -22,7 +21,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -53,6 +51,7 @@ import com.mycorrhizal.crm.model.network.ContactFlat
 import com.mycorrhizal.crm.model.util.ActivityDateRange
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
@@ -143,9 +142,8 @@ fun ActivitiesScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -413,16 +411,15 @@ fun ActivityListItem(
         }
         // Issue #1763: an explicit pencil, matching preferences/relationships —
         // tapping the row still opens the same edit form.
-        IconButton(onClick = onClick, modifier = Modifier.focusRing(shape = CircleShape)) {
+        AccessibleIconButton(onClick = onClick) {
             Icon(
                 Icons.Outlined.Edit,
                 contentDescription = stringResource(R.string.activity_edit)
             )
         }
-        IconButton(
+        AccessibleIconButton(
             onClick = onDelete,
-            enabled = !isDeleting,
-            modifier = Modifier.focusRing(shape = CircleShape)
+            enabled = !isDeleting
         ) {
             // #205: the row-action label carries the activity's title so TalkBack
             // doesn't read a bare "Delete" on every row.

@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -35,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -84,6 +82,7 @@ import com.mycorrhizal.crm.model.util.DateFieldValue
 import com.mycorrhizal.crm.model.util.Validators
 import com.mycorrhizal.crm.model.util.parsePartialDateForEdit
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DateField
@@ -181,9 +180,8 @@ internal fun EntityListScaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -311,11 +309,8 @@ internal fun EntityListScaffold(
                                                 }
                                             }
                                             if (!item.url.isNullOrBlank()) {
-                                                IconButton(
-                                                    onClick = { uriHandler.openUri(item.url) },
-                                                    modifier = Modifier.focusRing(
-                                                        shape = CircleShape
-                                                    )
+                                                AccessibleIconButton(
+                                                    onClick = { uriHandler.openUri(item.url) }
                                                 ) {
                                                     Icon(
                                                         Icons.AutoMirrored.Outlined.OpenInNew,
@@ -327,10 +322,9 @@ internal fun EntityListScaffold(
                                                 }
                                             }
                                             extraAction?.invoke(item)
-                                            IconButton(
+                                            AccessibleIconButton(
                                                 onClick = { pendingDeleteId = item.id },
-                                                enabled = uiState.deletingId != item.id,
-                                                modifier = Modifier.focusRing(shape = CircleShape)
+                                                enabled = uiState.deletingId != item.id
                                             ) {
                                                 // #205: the row-action label carries
                                                 // the item's label so TalkBack doesn't
@@ -710,9 +704,8 @@ internal fun LifeEventForm(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(
-                    onClick = { contact.uid?.let(onRemoveRelated) },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = { contact.uid?.let(onRemoveRelated) }
                 ) {
                     Icon(
                         Icons.Outlined.Delete,
@@ -866,9 +859,8 @@ fun LifeEventsScreen(onBack: () -> Unit, viewModel: LifeEventsViewModel = hiltVi
             // Issue #1763: an explicit pencil, matching preferences/relationships.
             // The row tap already opens the same edit form.
             extraAction = { item ->
-                IconButton(
-                    onClick = { if (viewModel.findById(item.id) != null) editingId = item.id },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = { if (viewModel.findById(item.id) != null) editingId = item.id }
                 ) {
                     Icon(
                         Icons.Outlined.Edit,
@@ -1237,9 +1229,8 @@ fun GiftsScreen(onBack: () -> Unit, viewModel: GiftsViewModel = hiltViewModel())
                 if (gift != null && gift.status != GiftStatuses.GIVEN &&
                     gift.status != GiftStatuses.RECEIVED
                 ) {
-                    IconButton(
-                        onClick = { viewModel.markGiven(item.id) },
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = { viewModel.markGiven(item.id) }
                     ) {
                         Icon(
                             Icons.Outlined.CheckCircle,
@@ -1654,7 +1645,7 @@ fun PreferencesScreen(onBack: () -> Unit, viewModel: PreferencesViewModel = hilt
 /** The Edit icon next to a preference row; named after the row like Delete (#2942). */
 @Composable
 internal fun PreferenceEditAction(item: EntityItem, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.focusRing(shape = CircleShape)) {
+    AccessibleIconButton(onClick = onClick) {
         Icon(
             Icons.Outlined.Edit,
             contentDescription = stringResource(R.string.entities_edit_named, item.displayLabel())
@@ -1904,9 +1895,8 @@ private fun ClothingSizesPanel(
                         onClick = { onStartEdit(item) },
                         modifier = Modifier.buttonFocusRing()
                     ) { Text(stringResource(R.string.action_edit)) }
-                    IconButton(
-                        onClick = { onDelete(item.id) },
-                        modifier = Modifier.focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = { onDelete(item.id) }
                     ) {
                         // #205: the row-action label carries the item's value so
                         // TalkBack doesn't read a bare "Delete" on every row.
@@ -2026,9 +2016,8 @@ internal fun GiftPreferencesPanel(
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
-                        IconButton(
-                            onClick = { onDelete(item.id) },
-                            modifier = Modifier.focusRing(shape = CircleShape)
+                        AccessibleIconButton(
+                            onClick = { onDelete(item.id) }
                         ) {
                             Icon(
                                 Icons.Outlined.Delete,
@@ -2193,9 +2182,8 @@ fun ConversationAgendaScreen(
         extraAction = { item ->
             val agenda = viewModel.findById(item.id)
             if (agenda != null && agenda.discussedAt == null) {
-                IconButton(
-                    onClick = { viewModel.openDiscuss(item.id) },
-                    modifier = Modifier.focusRing(shape = CircleShape)
+                AccessibleIconButton(
+                    onClick = { viewModel.openDiscuss(item.id) }
                 ) {
                     Icon(
                         Icons.Outlined.Done,

@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,7 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -60,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
@@ -71,7 +70,6 @@ import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.buttonFocusRing
-import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.icons.MdiLinkIcons
 
@@ -178,9 +176,8 @@ private fun LinkTypesListScaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
+                    AccessibleIconButton(
+                        onClick = onBack
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -270,9 +267,8 @@ private fun LinkTypesActionError(error: ApiError, onRetry: () -> Unit, onDismiss
         TextButton(onClick = onRetry, modifier = Modifier.buttonFocusRing()) {
             Text(stringResource(R.string.action_retry))
         }
-        IconButton(
-            onClick = onDismiss,
-            modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
+        AccessibleIconButton(
+            onClick = onDismiss
         ) {
             Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_close))
         }
@@ -405,10 +401,9 @@ private fun LinkTypeRow(
                 overflow = TextOverflow.Ellipsis
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
+                AccessibleIconButton(
                     onClick = onMoveUp,
-                    enabled = enabled && canMoveUp,
-                    modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
+                    enabled = enabled && canMoveUp
                 ) {
                     Icon(
                         Icons.Outlined.ArrowUpward,
@@ -418,10 +413,9 @@ private fun LinkTypeRow(
                         )
                     )
                 }
-                IconButton(
+                AccessibleIconButton(
                     onClick = onMoveDown,
-                    enabled = enabled && canMoveDown,
-                    modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
+                    enabled = enabled && canMoveDown
                 ) {
                     Icon(
                         Icons.Outlined.ArrowDownward,
@@ -431,10 +425,9 @@ private fun LinkTypeRow(
                         )
                     )
                 }
-                IconButton(
+                AccessibleIconButton(
                     onClick = onEdit,
-                    enabled = enabled,
-                    modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
+                    enabled = enabled
                 ) {
                     Icon(
                         Icons.Outlined.Edit,
@@ -444,10 +437,9 @@ private fun LinkTypeRow(
                         )
                     )
                 }
-                IconButton(
+                AccessibleIconButton(
                     onClick = onDelete,
-                    enabled = enabled && canDelete,
-                    modifier = Modifier.size(48.dp).focusRing(shape = CircleShape)
+                    enabled = enabled && canDelete
                 ) {
                     Icon(
                         Icons.Outlined.Delete,

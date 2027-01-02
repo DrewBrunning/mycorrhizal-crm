@@ -4129,6 +4129,30 @@ class ContactDetailScreenTest {
         /** Bit offsets of red, green and blue in an ARGB pixel. */
         val RGB_SHIFTS = intArrayOf(16, 8, 0)
     }
+
+    // Issue #4601: 48dp targets that grow with the font scale.
+    @Test
+    fun `an app action chip is at least 48dp tall`() {
+        installSignal()
+        showOnlineServices(
+            profiles(OnlineService(service = "Signal", user = "+15551234567")),
+            listOf(instagramType)
+        )
+        awaitSignalActions()
+        composeTestRule.onNodeWithText("Message").performScrollTo().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `a linked handle is at least 48dp tall`() {
+        showOnlineServices(
+            profiles(
+                OnlineService(service = "LinkedIn", uri = "linkedin.com/in/alice", user = "bob")
+            ),
+            listOf(instagramType)
+        )
+        scrollTo("linkedin.com/in/alice")
+        composeTestRule.onNodeWithText("linkedin.com/in/alice").assertHeightIsAtLeast(48.dp)
+    }
 }
 
 /** Issue #3875: a device with no browser. Records each attempt, then throws like Android. */

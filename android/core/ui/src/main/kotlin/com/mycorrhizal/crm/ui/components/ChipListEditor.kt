@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,9 +92,8 @@ fun ChipListEditor(
                 keyboardActions = KeyboardActions(onDone = { commitDraft() }),
                 modifier = Modifier.weight(1f)
             )
-            IconButton(
-                onClick = { commitDraft() },
-                modifier = Modifier.focusRing(shape = CircleShape)
+            AccessibleIconButton(
+                onClick = { commitDraft() }
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.contact_add))
             }

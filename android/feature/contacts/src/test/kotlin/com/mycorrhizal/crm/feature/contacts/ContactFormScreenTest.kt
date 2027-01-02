@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.DEFAULT_ENABLED_CONTACT_FIELDS
@@ -753,5 +755,18 @@ class ContactFormScreenTest {
             listOf(OnlineService(service = "Instagram", user = "alice")),
             social
         )
+    }
+
+    // Issue #4601: a fixed 32dp height was under the target and clipped at large fonts.
+    @Test
+    fun `the add-circle chip is at least 48dp tall`() {
+        setContent(
+            state = ContactFormState(
+                allCircles = listOf(Circle(id = "c1", name = "pals"))
+            )
+        )
+        composeTestRule.onNodeWithText("Select circle…")
+            .performScrollTo()
+            .assertHeightIsAtLeast(48.dp)
     }
 }
