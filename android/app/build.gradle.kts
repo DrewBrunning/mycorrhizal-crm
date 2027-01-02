@@ -525,6 +525,16 @@ tasks.withType<Test>().configureEach {
     // Issue #1374: every module's src/androidTest tree, scanned by AndroidTestHiltDeclarationsTest.
     val androidTestRoots = rootProject.subprojects.map { it.projectDir.resolve("src/androidTest") }
     inputs.files(androidTestRoots.filter { it.isDirectory })
+    // Issue #4660: every module's src tree, scanned by LocalStoreCensusTest for store creation.
+    val moduleSourceRoots = rootProject.subprojects.map { it.projectDir.resolve("src") }.filter { it.isDirectory }
+    inputs.files(moduleSourceRoots.map { fileTree(it) { exclude("test*/**", "androidTest*/**") } })
+    val androidDir = rootProject.projectDir.absolutePath
+    jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf(
+            "-DlocalStoreCensus.androidDir=$androidDir",
+            "-DlocalStoreCensus.roots=" + moduleSourceRoots.joinToString(";") { it.absolutePath },
+        )
+    }
     jvmArgumentProviders += CommandLineArgumentProvider {
         listOf("-DandroidTestHilt.roots=" + androidTestRoots.joinToString(";") { it.absolutePath })
     }
